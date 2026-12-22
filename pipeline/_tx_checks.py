@@ -233,10 +233,20 @@ def untranslated_paragraph(text: str):
 # -- a "not" lost turns the meaning round (Kirchhoffer pdf 87 «nous ne
 # cesserons» -> "we shall cease"), or a passage was left out. French counts
 # only a real negation (ne ... pas / jamais / plus / rien ...; not the
-# expletive ne, not ne ... que "only"); Italian "non". Whole pages, notes
-# included on both sides.
-_NEG_FR = re.compile(r"\b(?:ne|n['’])\s*(?:\S+\s+){0,4}?(?:pas|point|jamais|plus|rien|guère|personne|"
+# expletive ne, not ne ... que "only", not ne ... plus que "now only");
+# Italian "non". Whole pages, notes included on both sides.
+_NEG_QUE_CONJ = ("ce", "tandis", "dès", "sitôt", "tant", "quel", "quelle", "outre", "bien",
+                 "afin", "avant", "parce", "pour", "alors", "lors", "ainsi", "même", "après")
+_NEG_FR = re.compile(r"\b(?:ne|n['’])\s*(?:(?!plus\b)\S+\s+){0,4}?(?:plus\s+)?(?:pas|point|jamais|rien|guère|personne|"
                      r"aucun|aucune|nullement)\b"
+                     # ne ... plus que = "now only" (Joseph-Renaud pdf 79: «n'est plus que la
+                     # préparation»). Still "no longer": a «que» past a comma or stop, a
+                     # conjunction (ce que, tandis que, dès que ...), or «qu'il / qu'on»
+                     # «rien / personne / nul n'est plus ... que» ("nothing is easier than") counts
+                     r"|(?:(?<=\brien )|(?<=\bpersonne )|(?<=\bnul )|(?<=\bnulle ))(?:ne|n['’])\s*(?:\S+\s+){0,4}?plus\b"
+                     r"|\b(?:ne|n['’])\s*(?:\S+\s+){0,4}?plus\b"
+                     r"(?![^.;:!?,]{0,30}?" + "".join(rf"(?<!\b{w} )" for w in _NEG_QUE_CONJ)
+                     + r"\bqu(?:e\b|['’])(?!\s*(?:il|ils|elle|elles|on|l['’]on|je|j['’]|tu)\b))"
                      # literary: no "pas" after cesser, oser, pouvoir, savoir ("nous ne cesserons")
                      r"|\bne\s+(?:l[ae]s?\s+|[mts]e\s+)?(?:cess|os[ae]|osi|pu[ie]?s|peu[xt]|pourr|sau|sai[ts]?\b|sav)\w*(?!\s+(?:\S+\s+){0,3}?(?:pas|point|jamais|plus|rien|guère)\b)"
                      r"(?![^.;:!?]{0,60}\bqu)",          # ne peut ... que = "can only" (Gomard scan 27)

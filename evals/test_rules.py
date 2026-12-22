@@ -4789,6 +4789,22 @@ def test_lost_negations_counted():
     assert f("Ils ne sont guère provoqués et ne provoquent guère.", "They are seldom challenged and seldom challenge." + pad, False) == 0
     assert f("non rappresenta che una leva; non può consistere che in questo", "it is only a lever" + pad, True) == 0
     assert f("Le tireur ne peut se perfectionner que par le fait.", "The fencer can only improve by practice." + pad, False) == 0
+    # 2026-12-21: «ne ... plus que» = "now only" (Joseph-Renaud pdf 79); «ne ... plus» alone,
+    # or with a «que» past a stop, stays a negation; «quarte» is no «que»
+    assert f("vous ne cherchez plus à en donner qu'un seul. Le premier n'est plus que la préparation.",
+             "you now seek to give only one. The first is now only the preparation." + pad, False) == 0
+    assert f("Je ne vous parle plus. Que faites-vous? Il ne pare plus en quarte.",
+             "I speak to you. What are you doing? He parries in quarte." + pad, False) == 2
+    # real "no longer" with a «que» close by: a conjunction, a comma, «qu'il» (JR, Grisier, Gomard)
+    assert f("Le maître ne lui dit plus ce qu'il doit faire. Il ne peut plus vous frapper, tandis qu'il "
+             "vous est facile de l'assaillir. Nous n'avons plus cette lourde épée qu'il fallait tenir.",
+             "The master tells him what to do. He can strike you, whereas it is easy. We have the heavy sword." + pad,
+             False) == 3
+    assert f("de ne plus recommencer. Tel n'est pas notre avis.", "to begin again. Such is our view." + pad, False) == 2
+    assert f("Rien n'est plus facile que de confondre ces deux opérations.",
+             "Nothing is easier than confusing these two operations." + pad, False) == 0
+    assert f("Rien n'est plus facile que de confondre ces deux opérations.",
+             "It is easier to confuse these two operations." + pad, False) == 1
 
 
 def test_lost_footnote_is_noticed():
