@@ -2134,6 +2134,29 @@ quarte to seconde.
 French book: «de *line*» after turning the hand or nails → in / to that
 line; only «de X en Y» is from X to Y.
 
+### 2.30 «ne … que» → "not … but"; «se méfier que … ne» → "does not" (2026-12-22)
+
+**Symptom.** A negation check of the seven release books (agents reading every
+sentence with a negation, "only" or "unless" against the source) found
+these. About 15 «ne … que» / «non … che» were rendered with the old
+"not … but": «non dovranno scoprire che un lato solo» → "must not expose
+but a single side" (Masiello 1887); «Il n'y a d'attaques simples que les
+coups droits» → "There are no simple attacks but straight thrusts"
+(Prévost-Jollivet). That is correct in older English, but a modern reader takes
+it as a negation, and an owner who reads only the English cannot tell.
+After fear or wariness, the expletive «ne» was rendered as "not":
+«se méfier que l'adversaire n'ait fait une fausse attaque» → "beware that
+the adversary has not made a false attack" (Jacob-André pdf 132, 170).
+Rule 0 already said an expletive «ne» is no negation, but its examples
+were only «avant que» and comparisons. The automatic negation count
+(`lost_negations`) can't see any of this: the count is unchanged, or the
+English has one negation more.
+
+**Fix.** Two lines in rule 0, shared by both languages: the fear /
+wariness example, and «ne … que» / «non … che» → "only", never
+"not … but", "no … but" or "cannot but". The release books were fixed by
+`[[fix]]`. The negation check is now part of every release book's review.
+
 ## Part 3 — shared / architectural
 
 - **What a correction retranslates** (2026-11-10). A page's fingerprint
