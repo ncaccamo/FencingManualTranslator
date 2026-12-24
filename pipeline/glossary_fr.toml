@@ -501,9 +501,12 @@ line = '''à bras raccourci → with a shortened arm'''
 
 [[term]]
 id = "sur-les-armes"
+check = "retry"
 kind = "translate"
+never_re = '''(?i)(?<!literally ')\bunder arms\b'''
+check_source_re = '''(?i)\bsous les armes\b'''
 source = ["sur les armes", "dessus les armes", "dans les armes", "hors les armes", "sous les armes"]
-line = '''sur les armes, dessus les armes → over the arm ('quarte sur les armes' → quarte over the arm); dans les armes, the line paired with it → inside the arm; hors les armes → outside the arm; sous les armes → under the arm; but dans les armes meaning fencing in general ('quelque chose de nouveau dans les armes') → in fencing'''
+line = '''sur les armes, dessus les armes → over the arm ('quarte sur les armes' → quarte over the arm); dans les armes, the line paired with it → inside the arm; hors les armes → outside the arm; sous les armes, the line → under the arm; sous les armes meaning armed, on guard ('belle tenue sous les armes', 'parler sous les armes') → sword in hand, never "under arms", with the note French: sous les armes (literally 'under arms') at first use; but dans les armes meaning fencing in general ('quelque chose de nouveau dans les armes') → in fencing'''
 
 [[term]]
 id = "ecarter-le-fer"
