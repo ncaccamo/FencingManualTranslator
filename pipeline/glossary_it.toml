@@ -439,6 +439,15 @@ source = ["parata"]
 line = '''parata → parry'''
 
 [[term]]
+id = "parare-di"
+check = "retry"
+kind = "translate"
+never_re = '''(?:\b(?:parrying|parried) of\b|(?:\b(?i:I|you|he|she|we|they|one|will|shall|would|to|must|can|may|then|always|also|immediately)\s+)parry of\b)'''
+check_source_re = '''(?i)\bpar(?:are|a|ando|ò|ato|erà|erete|erai|ava|avano)\s+di\b'''
+source = ["parare", "parerà", "parando", "parate"]
+line = '''parare: "Parerà terza" → He will parry <i>terza</i>; "Parerà di terza" → He will parry in <i>terza</i> (the verb: never "parry of"; "parare di picco" → parry with a beat)'''
+
+[[term]]
 id = "parata-di-contro"
 kind = "translate"
 source = ["contro"]

@@ -16,7 +16,7 @@
    - tirare → thrust ("tirare il colpo" → deliver the hit, "tirare di scherma" → fence; never "draw", never "shoot" unless a firearm)   |   imbrandire → grip, wield (never "draw")
    - guardia → guard   |   misura → measure ("fuori misura" → out of measure; "levare / rompere la misura" → break the measure)   |   a fondo, affondo, spaccata → lunge ("a fondo" → with a lunge, "stando a fondo" → remaining in the lunge, "andare a fondo" → go into the lunge; never "to the bottom")   |   allungo → extension
    - piè fermo / piede fermo → firm-footed   |   passo avanti / indietro → step forward / back   |   salto indietro → jump back
-   - parata → parry   |   parata di contro, contro di prima … → counter parry, counter of prima …   |   mezza contro, mezzo contro, mezzo-contro → half-counter   |   parata di ceduta, ceduta → yielding parry
+   - parata → parry   |   parare: "Parerà terza" → He will parry <i>terza</i>; "Parerà di terza" → He will parry in <i>terza</i> (the verb: never "parry of"; "parare di picco" → parry with a beat)   |   parata di contro, contro di prima … → counter parry, counter of prima …   |   mezza contro, mezzo contro, mezzo-contro → half-counter   |   parata di ceduta, ceduta → yielding parry
    - circolata → circular ("finta di punta circolata" → circular feint of the point)   |   mezzo cerchio, mezzocerchio → half-circle
    - finta → feint   |   doppia finta → double feint   |   finta dritta → straight feint   |   accennare → indicate (a feint or threat)
    - battuta → beat (battuta del piede → stamp of the foot)   |   picchio, picco → beat ("picchio semplice" → simple beat, "picchio di cambiamento" → change beat)

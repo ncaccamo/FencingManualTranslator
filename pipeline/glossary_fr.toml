@@ -1016,9 +1016,12 @@ line = '''se coucher (dropping the body under the opponent's point) → duck'''
 
 [[term]]
 id = "parer-tierce"
+check = "retry"
 kind = "translate"
+never_re = '''(?:\b(?:parrying|parried) of\b|(?:\b(?i:I|you|he|she|we|they|one|will|shall|would|to|must|can|may|then|always|also|immediately)\s+)parry of\b)'''
+check_source_re = '''(?i)\bpar(?:er|ez|e|ons|ant|era|erez|erai|ais|ait|é|ée|és)\s+(?:de\b|d['’])'''
 source = ["parer", "parez", "parant"]
-line = '''"parer tierce" → parry tierce'''
+line = '''"parer tierce" → parry tierce; "parer de tierce" → parry in tierce (the verb: never "parry of"; "parer d'opposition", "parer du cercle" → parry by opposition, parry with the circle)'''
 
 [[term]]
 id = "de-quarte-en-seconde"

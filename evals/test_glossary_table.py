@@ -199,8 +199,26 @@ def test_a_faulty_table_stops_the_load():
             os.remove(fh.name)
 
 
+def test_parry_of_check_fires_on_the_verb_only():
+    """2026-12-24: «parer de quarte» / «parerà di terza» → parry in X; the
+    verb is never "parry of" (Masiello 1887 pdf 283, Saint-Martin, Danet).
+    The noun stays "the parry of X", also after "guard or"."""
+    fr, it = G.load("French"), G.load("Italian")
+    by = lambda terms, i: next(t for t in terms if t["id"] == i)
+    p, d = by(fr, "parer-tierce"), by(it, "parare-di")
+    assert G.check_applies(p, "parez de quarte") and G.check_applies(d, "Parando di quarta si risponderà")
+    assert not G.check_applies(p, "parez quarte") and not G.check_applies(d, "Parerà terza")
+    for t in (p, d):
+        for bad in ("You can also parry of the Circle", "finally parrying of seconda one will riposte",
+                    "This hit is parried of Prime", "he will parry of low quarta"):
+            assert G.forbidden_found(t, bad), bad
+        for good in ("the parry of quarte", "From the guard or parry of prima", "parry in quarte",
+                     "after the parry of tierce, riposte", "Parry of the Circle with Riposte"):
+            assert not G.forbidden_found(t, good), good
+
+
 if __name__ == "__main__":
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
+    tests =[(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     failed = 0
     for n, f in tests:
         try:
