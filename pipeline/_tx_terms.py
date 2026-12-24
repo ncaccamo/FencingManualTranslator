@@ -98,6 +98,14 @@ def enforce_footnoted_terms(text: str, seen: set, footnote: bool = True, lang: s
 _FRENCH_BEFORE = re.compile(r"(?:\b(?:du|de|des|au|aux)\s+|\b[dl][’'])$", re.I)
 _FRENCH_AFTER = re.compile(r"^\s+(?:pratique|française|italienne|ancienne|moderne|théorique|"
                            r"simplifiée|militaire|nouvelle|et\s+de|en\s+)", re.I)
+# «Société» opening a society's name kept in French (prompt rule 4b: "the
+# Société d'Escrime à l'épée de Paris"): "Société d'Encouragement de
+# l'Escrime" was turned into "Society d'Encouragement…" here, a half-English
+# name in Cloutier, Lamarche, Vauresmont, Spinnewyn, Baudry (user, 2026-12-24).
+_SOCIETE_NAME_AFTER = re.compile(r"^\s+(?:d['’]|de\s|du\s|des\s|l['’]|[«“\"])", re.I)
+_SOCIETE_NAME_BEFORE = re.compile(r"Soci(?:é|e)t(?:é|e)\s+d['’]Escrime\s+$", re.I)
+_SOCIETY_HALF_FRENCH = re.compile(r"\b(society)(?=\s+(?:d['’]\w|de\s+l['’]|du\s|des\s|l['’]\s*[«“\"]))",
+                                  re.I)
 
 
 def apply_always_translate(text: str) -> str:
@@ -108,6 +116,11 @@ def apply_always_translate(text: str) -> str:
             g = m.group(0)
             if _FRENCH_BEFORE.search(m.string[max(0, m.start() - 8):m.start()]) \
                     or _FRENCH_AFTER.match(m.string[m.end():m.end() + 24]):
+                return g
+            if g[:4].lower() == "soci" and _SOCIETE_NAME_AFTER.match(m.string[m.end():m.end() + 8]):
+                return g
+            # "… d'Escrime à l'épée" inside the same name
+            if _SOCIETE_NAME_BEFORE.search(m.string[max(0, m.start() - 40):m.start()]):
                 return g
             # a glossary headword kept in French (prompt rule 7b): "<i>Escrime</i> (fencing)"
             if m.string[max(0, m.start() - 3):m.start()] == "<i>" \
@@ -123,6 +136,9 @@ def apply_always_translate(text: str) -> str:
 def _phrase_repairs(text: str) -> str:
     if not text:
         return text
+    # the model's own half-English society name: "the Society d'Encouragement
+    # de l'Escrime" -> "the Société d'Encouragement de l'Escrime" (rule 4b)
+    text = _SOCIETY_HALF_FRENCH.sub(lambda m: match_word_case("Société", m.group(1)), text)
     # "épée fencing with the foil/fleuret" (épée possibly tagged) -> foil fencing
     text = re.sub(r"(?:<i>)?épée(?:</i>)?\s+fencing with the (?:foil|fleuret)",
                   "foil fencing", text, flags=re.IGNORECASE)

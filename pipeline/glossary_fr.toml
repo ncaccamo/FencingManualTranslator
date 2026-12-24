@@ -429,8 +429,8 @@ line = '''contre, the circular parry → counter ("contre de quarte" → counter
 id = "tirer"
 kind = "translate"
 source = ["tir*", "tireur"]
-never = ["draw", "throw"]
-line = '''tirer → thrust ("tirer droit", "tiré droit" → thrust straight, "tirer les contres" → thrust the counters; never "draw", never "throw"); of a pistol → fire, and the tireur at the pistol → marksman (in a pistol duel tirer is NEVER thrust)'''
+never = ["throw"]
+line = '''tirer (an attack) → thrust ("tirer droit" → thrust straight, "tirer les contres" → thrust the counters; never "throw"); tirer = to fence → fence ("voir tirer X" → see X fence, "tirer contre X" → fence against X); "tirer l'épée" (unsheathe) → draw; of a pistol → fire, its tireur → marksman (pistol duel: NEVER thrust)'''
 
 [[term]]
 id = "coup-double"

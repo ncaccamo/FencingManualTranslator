@@ -47,7 +47,7 @@ CRITICAL RULES — FOLLOW EXACTLY:
    - fencing terms these books use — the standard English, never a guess:
      battement → beat ("double battement" → double beat; never "cut")   |   à fond → fully, with a full lunge ("contre-ripostez à fond" → counter-<i>riposte</i> with a full lunge; never "to the bottom")
      contre, the circular parry → counter ("contre de quarte" → counter of quarte, "double contre" → double counter; never "against")
-     tirer → thrust ("tirer droit", "tiré droit" → thrust straight, "tirer les contres" → thrust the counters; never "draw", never "throw"); of a pistol → fire, and the tireur at the pistol → marksman (in a pistol duel tirer is NEVER thrust)
+     tirer (an attack) → thrust ("tirer droit" → thrust straight, "tirer les contres" → thrust the counters; never "throw"); tirer = to fence → fence ("voir tirer X" → see X fence, "tirer contre X" → fence against X); "tirer l'épée" (unsheathe) → draw; of a pistol → fire, its tireur → marksman (pistol duel: NEVER thrust)
      coup double → double hit (both fencers hit each other at the same time)   |   coup pour coup → hit for hit
      fausse attaque → false attack (not a feint)   |   redoublement, redoubler → redoubling, to redouble (doublement and doublé are other actions)
      contre-temps, contretemps → counter-time (never "time-hit")

@@ -129,6 +129,13 @@ english = ["intrecciat"]
 enforce = [["intrecciata", []]]
 
 [[term]]
+id = "intreccio-kept"
+kind = "keep"
+source = ["intreccio", "intrecci"]
+english = ["intrecci"]
+enforce = [["intreccio", []]]
+
+[[term]]
 id = "appuntata-kept"
 kind = "keep"
 source = ["appuntata"]

@@ -6888,5 +6888,24 @@ def test_retranslated_pages_get_their_captions_retranslated():
         TX["translate_with_llama"], O.load, TX["PROMPT_TEMPLATE"] = keep
 
 
+def test_societe_kept_in_a_french_society_name():
+    """User, 2026-12-24 (card fr-societe): «Société» opening a society name
+    kept in French stays "Société" (rule 4b). The always-translate list made
+    "Société d'Encouragement de l'Escrime" into "Society d'Encouragement…"
+    (Cloutier, Lamarche, Vauresmont, Spinnewyn, Baudry); the model's own
+    "Society d'…" is put back too. A society named in English stays."""
+    for src, want in [
+        ("the Société d'Encouragement de l'Escrime", "the Société d'Encouragement de l'Escrime"),
+        ("the Société d’Escrime à l’épée de Paris", "the Société d’Escrime à l’épée de Paris"),
+        ("the Society d'Encouragement de l'Escrime", "the Société d'Encouragement de l'Escrime"),
+        ("THE SOCIETY D'ENCOURAGEMENT", "THE SOCIÉTÉ D'ENCOURAGEMENT"),
+        ("the Society l' “Escrime française”", "the Société l' “Escrime française”"),
+        ("the société was founded", "the society was founded"),
+        ("the Society for the Encouragement of Fencing", "the Society for the Encouragement of Fencing"),
+        ("the committee of the Society, that", "the committee of the Society, that"),
+    ]:
+        assert apply_always_translate(src) == want, (src, apply_always_translate(src))
+
+
 if __name__ == "__main__":
     sys.exit(_run_plain())
