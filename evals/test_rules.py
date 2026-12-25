@@ -6907,5 +6907,26 @@ def test_societe_kept_in_a_french_society_name():
         assert apply_always_translate(src) == want, (src, apply_always_translate(src))
 
 
+def test_a_fix_note_is_numbered_in_the_pdfs():
+    """2026-12-24: a [[fix]]'s "<fn>…</fn>" printed as raw tags in the PDFs
+    (Joseph-Renaud pdf 238, Lambertini pdf 71, about 50 notes in 19 books):
+    step 2 numbers notes, but fixes come after it. The PDFs now turn it into
+    a † mark and a note line, the page's marks numbered in reading order;
+    the book's own "(1)" notes stay after them. A page without one is
+    unchanged."""
+    import _render
+    FN = _render.FN_HEADER
+    # an inline note before the page's existing †1: renumbered in order
+    page = f"A word<fn>Translator's note: the print reads “x”.</fn> and a glide†1 here.\n\n{FN}\n†1 Italian: filo\n(1) See § 9."
+    assert _render.inline_notes(page) == (
+        f"A word†1 and a glide†2 here.\n\n{FN}\n†1 Translator's note: the print reads “x”.\n†2 Italian: filo\n(1) See § 9.")
+    # no notes block yet: one is made
+    assert _render.inline_notes("Flying parries<fn>Italian: volante</fn>. Those") == (
+        f"Flying parries†1. Those\n\n{FN}\n†1 Italian: volante")
+    # a page with no inline note is left exactly as it is
+    plain = f"text†1\n\n{FN}\n†1 French: à-propos"
+    assert _render.inline_notes(plain) == plain
+
+
 if __name__ == "__main__":
     sys.exit(_run_plain())

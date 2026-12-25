@@ -746,7 +746,8 @@ for folder in [_books.folder_of(n) for n in _books.select(sys.argv[1:],
         continue
 
     with open(f"{int_dir}/translation.txt", "r", encoding="utf-8") as f:
-        translations = _render.apply_left_out([p.strip() for p in _pageio.split_pages(f.read())], book)
+        translations = [_render.inline_notes(t) for t in _render.apply_left_out(
+            [p.strip() for p in _pageio.split_pages(f.read())], book)]   # a fix's <fn> -> †N
     try:
         PLACES = _overrides.picture_places(_overrides.load(book))
         COLS = _overrides.list_columns(_overrides.load(book))

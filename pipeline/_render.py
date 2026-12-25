@@ -1563,6 +1563,47 @@ def strip_leading_gaps(lines):
 FN_HEADER = "___FOOTNOTES___"
 
 
+_INLINE_NOTE = re.compile(r"†(\d+)|<fn>(.*?)</fn>", re.S | re.I)
+
+
+def inline_notes(text):
+    """A note written inline after step 2 -- in a [[fix]] or a page edit
+    ("phrase<fn>Translator's note: …</fn>") -- becomes a numbered note:
+    a † mark in the text and its line in the page's ___FOOTNOTES___ block.
+    Step 2 numbers the model's notes (_tx_notes.pull_footnotes), but fixes
+    are applied after it, so their <fn> reached the PDFs as raw tags (about
+    50 notes in 19 books, found 2026-12-24). The page's † marks are numbered
+    again in reading order; its other note lines (the book's own "(1) …"
+    notes, "…" continuations) follow. translation.txt is not changed."""
+    if not text or "<fn>" not in text.lower():
+        return text
+    body, sep, rest = text.partition(FN_HEADER)
+    old, other = {}, []
+    for line in rest.split("\n"):
+        m = re.match(r"\s*†(\d+)\s*(.*)", line)
+        if m:
+            old.setdefault(m.group(1), m.group(2).strip())
+        elif line.strip():
+            other.append(line.strip())
+    notes, used = [], set()
+
+    def mark(m):
+        if m.group(1) is not None:
+            if m.group(1) not in old:
+                return m.group(0)
+            used.add(m.group(1))
+            notes.append(old[m.group(1)])
+        else:
+            notes.append(re.sub(r"\s+", " ", m.group(2)).strip())
+        return f"†{len(notes)}"
+
+    body = _INLINE_NOTE.sub(mark, body)
+    other = [_INLINE_NOTE.sub(mark, l) for l in other]   # a <fn> written inside a note
+    notes += [n for k, n in old.items() if k not in used]
+    lines = [f"†{i} {n}" for i, n in enumerate(notes, 1)] + other
+    return body.rstrip() + "\n\n" + FN_HEADER + "\n" + "\n".join(lines)
+
+
 def split_footnotes(text):
     """(body, [note_str, ...]) -- peel off the trailing ___FOOTNOTES___
     block that 2_translate.py appends. Empty list if there is none."""

@@ -354,7 +354,8 @@ for folder in [_books.folder_of(n) for n in _books.select(sys.argv[1:],
         continue
 
     with open(f"{int_dir}/translation.txt", "r", encoding="utf-8") as f:
-        translations = _render.apply_left_out([p.strip() for p in _pageio.split_pages(f.read())], book)
+        translations = [_render.inline_notes(t) for t in _render.apply_left_out(
+            [p.strip() for p in _pageio.split_pages(f.read())], book)]   # a fix's <fn> -> †N
     with open(f"{int_dir}/extracted.txt", "r", encoding="utf-8") as f:
         extractions = [p.strip() for p in _pageio.split_pages(f.read())]
     fig_map = {}
