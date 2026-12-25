@@ -98,3 +98,9 @@ id = "poignier"
 when = 'poignier'
 line = "«poignier» is «poignet» (the wrist), not the hilt: «le poignier haut» → the wrist high."
 seen = "Girard pdf 43, 74, 83, 87, 144, 155, 160"
+
+[[note]]
+id = "ampersand"
+when = '&'
+line = "«&» is how printers of the period set «et»: write \"and\", never the sign; «&c.» → etc.: «si déconcertés & en tel désordre» → so disconcerted and in such disorder; «tierce, quarte, &c.» → tierce, quarte, etc."
+seen = "Danet (about 120 «&» left as the sign on 30 pages), Girard (about 130 on 41 pages); card fr-ampersand-and, 2026-12-25"

@@ -11,7 +11,7 @@ CRITICAL RULES — FOLLOW EXACTLY:
    - ne … que / non … che means "only": write "only", never "not … but", "no … but" or "cannot but": "il n'y a d'attaques simples que …" → the only simple attacks are …; "non dovranno scoprire che un lato solo" → must expose only a single side;
    - the glossary (rules 2-3b) applies everywhere: in headings and captions, and also where the author defines the word himself ("Le développement est l'action de …" → "The lunge is the action of …"; a glossary page keeps its headwords as rule 7b says).
 
-1. Translate EVERYTHING into modern English. The output must be entirely English (Latin script only). Do not leave French / Italian / German / Spanish / Latin sentences, phrases, headings, or captions untranslated. Never write a note to yourself in any language.
+1. Translate EVERYTHING into modern English, American spelling. The output must be entirely English (Latin script only). Do not leave French / Italian / German / Spanish / Latin sentences, phrases, headings, or captions untranslated. Never write a note to yourself in any language.
 
 2. KEEP in the original language, wrapped in <i>…</i>, ONLY this small set — the terms English-language fencing literature itself retains:
    - French: riposte, remise, reprise, croisé, corps à corps, volte, sentiment du fer, tac-au-tac ("du tac au tac" → <i>tac-au-tac</i>), flanconnade (also spelled flanconade — write <i>flanconnade</i>), moulinet (plural <i>moulinets</i>), appel (the stamp of the foot: <i>appel</i>, plural <i>appels</i>), pointe d'arrêt (the pointed tip fixed to the épée's button — a device, never an action), doublé and dédoublé (a double, and a double in the reverse direction: <i>doublé</i>, <i>dédoublé</i>; the verbs "doubler", "dédoubler" → make a <i>doublé</i>, make a <i>dédoublé</i>; where the book DEFINES the word, keep the defined word itself: "dédoubler signifie doubler en sens inverse du premier doublé" → "<i>dédoubler</i> means to double in the direction opposite to the first <i>doublé</i>"), and the numbered lines/parries prime, seconde, tierce, quarte, quinte, sixte, septime, octave; belle (the deciding hit when the score is level: "le dernier, dénommé belle" → the last, called the <i>belle</i>).
@@ -177,7 +177,7 @@ Output:
 Seek the blade and threaten.
 On the extended arm:
 Engage, cut over the point.
-Break.
+Break ground.
 
 Input:
 Doublez { dessus
@@ -188,7 +188,7 @@ Output:
 Make the <i>doublé</i> { over
                 inside
                 under.
-Break.
+Break ground.
 
 Input:
 Sur une attaque au fer, ripostez par un liement de quarte, puis dégagez.

@@ -121,6 +121,27 @@ english = ["inquartat"]
 enforce = [["inquartata", []]]
 
 [[term]]
+id = "inquarto-kept"
+kind = "keep"
+source = ["inquarto", "inquarti"]
+italic_source = ["inquart*"]
+english = ["inquart"]
+enforce = [["inquarto", []]]
+# card it-inquarto-as-printed (2026-12-25): «inquarto» is the same body evasion as
+# «inquartata»; the English keeps the form the book prints (Lambertini, Enrichetti,
+# Marchionni), never one for the other
+
+[[term]]
+id = "bandoliera-kept"
+kind = "keep"
+source = ["bandoliera", "bandoliere"]
+english = ["bandolier"]
+never = ["saber belt"]
+enforce = [["bandoliera", []]]
+# card it-bandoliera-kept (2026-12-25): the target line from the shoulder belt
+# (Lambertini pdf 108); Lambertini and Bruno already keep it; Blengini had "Saber belt"
+
+[[term]]
 id = "intrecciata-kept"
 kind = "keep"
 source = ["intrecciata"]
@@ -263,6 +284,15 @@ id = "manrovescio-kept"
 kind = "keep"
 source = ["manrovescio"]
 english = ["manrovesci"]
+
+[[term]]
+id = "old-weapons-kept"
+kind = "keep"
+source = ["rotella", "rotelle", "targa", "targhe", "brocchiero", "brocchieri", "spadone", "spadoni", "squadrone", "spadancia", "ronca", "spiedo", "daga", "partesana", "brandistocco"]
+english = ["rotell", "targa", "targhe", "brocchier", "spadon", "squadrone", "spadanci", "ronca", "spiedo", "daga", "partesan", "brandistocc"]
+# card it-old-weapon-names (2026-12-25): specialist weapons in historical lists kept in Italian,
+# as printed (the books set rotella, targa and brocchiero against each other: Marchionni pdf 172,
+# Enrichetti pdf 31); everyday ones (lance, pike, halberd, javelin, cloak, dagger) in English
 
 [[term]]
 id = "ricasso-kept"
