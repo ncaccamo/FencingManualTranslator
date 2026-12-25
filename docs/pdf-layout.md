@@ -302,6 +302,14 @@ centred, level with it, above the text (`_layout.picture_caption`).
   (`curly_apostrophes`, owner 2026-11-16; tags left alone; running heads
   too); an ending glued to an italic word goes inside the italics
   (`whole_word_italics`: «<i>épée</i>s» -> «<i>épées</i>», «<i>riposte</i>d»).
+  American spelling too (`_spelling.american_spelling`, owner 2026-12-25):
+  a fixed word list (honour -> honor, centre -> center, defence -> defense,
+  practised -> practiced, skilful -> skillful, travelled -> traveled,
+  duellist -> duelist ...), case kept; never a pattern, so exercise,
+  treatise, remise stay. Left as written: italics (kept French / Italian
+  terms: «sabre», «centre»), `[titles as printed]`, «guillemets», the
+  society «Le Sabre», a capital "Grey" (a name). Both go through
+  `_render.typeset()`; the prompt also asks for American spelling.
 - **Two-column lessons** (Barbasetti: the master's actions left, the
   pupil's numbered steps "I. TEMPO …" right) arrive as two blocks; when
   the master has as many lines as the pupil has steps they are paired back

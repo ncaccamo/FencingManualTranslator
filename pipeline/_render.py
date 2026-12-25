@@ -23,6 +23,8 @@ import os
 import re
 from pathlib import Path
 
+from _spelling import american_spelling
+
 import fitz
 
 
@@ -678,6 +680,13 @@ def curly_apostrophes(text):
     return "".join(out)
 
 
+def typeset(text):
+    """What every drawn text goes through: American spelling (_spelling,
+    owner 2026-12-25), then the curly apostrophes. Drawing only --
+    translation.txt and the [[fix]] texts keep what they have."""
+    return curly_apostrophes(american_spelling(text))
+
+
 _GLUED = re.compile(r"(?<=[^\W\d_])</i>([^\W\d_]+)\b")
 
 
@@ -706,7 +715,7 @@ def layout(text, width, size, paras=None, centre=False, toc=None, as_printed=Fal
     a page paragraph by paragraph decides once for the page). Text starting
     _textlayer.CONT opens mid-paragraph (the scan says so): no indent."""
     cont = (text or "").startswith("\x02")
-    text = curly_apostrophes(whole_word_italics((text or "").lstrip("\x02")))
+    text = typeset(whole_word_italics((text or "").lstrip("\x02")))
     if not paras or (toc if toc is not None else False):
         text = re.sub("[\x03-\x07]", "", text)    # _textlayer's row marks: body text only
     if paras:
@@ -1793,7 +1802,7 @@ def footnote_lines(notes, width, size):
     for n in notes:
         # the lines after the first are set in by the hanging indent: wrapped
         # that much narrower, or they ran past the column (Gomard pdf 32)
-        n = curly_apostrophes(whole_word_italics(n))
+        n = typeset(whole_word_italics(n))
         wrapped = _wrap(_spans(n), max(width - hang, _MIN_WRAP), size, -hang)
         for j, vl in enumerate(wrapped):
             out.append(Line(0.0 if j == 0 else hang, vl))
@@ -1825,7 +1834,7 @@ def parse_table(html_text):
             rs = int((re.search(r'rowspan="?(\d+)', m.group(2)) or [0, 1])[1])
             cs = int((re.search(r'colspan="?(\d+)', m.group(2)) or [0, 1])[1])
             text = _html.unescape(re.sub(r"\s+", " ", re.sub(r"<(?!/?i>|br\s*/?>)[^>]+>", " ", m.group(3)))).strip()
-            text = curly_apostrophes(whole_word_italics(re.sub(r"\s*<br\s*/?>\s*", "\n", text)))
+            text = typeset(whole_word_italics(re.sub(r"\s*<br\s*/?>\s*", "\n", text)))
             line.append({"text": text, "row": r, "col": c, "rowspan": rs, "colspan": cs,
                          "head": m.group(1).lower() == "th"})
             for dr in range(rs):

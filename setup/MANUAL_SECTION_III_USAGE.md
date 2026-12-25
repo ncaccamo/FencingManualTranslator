@@ -236,6 +236,11 @@ side-by-side PDF. What it checks:
   remove it. A fix not yet in the text means `apply_overrides.py` hasn't
   run since you added it. A fix that a later fix on the same page undoes
   is a note: remove the pair, or the earlier one.
+- **Source changed:** a page whose source text changed after it was
+  translated (an `[[ocr_fix]]`, a re-read, a patched scan). The next step-2
+  run would translate it again. If its English is right, keep it
+  (`keep_english.py <stem> <scan>`, on the host); if not, translate it
+  (`2_translate.py <stem> --pages <scan>`).
 - **Marks left in the text:** a paragraph printed twice in a row that the
   source prints once; a translator's note (†N) with no mark in the text, or
   a mark with no note; a line opening with ", ", "; ", ": " or a stray
@@ -463,6 +468,17 @@ replace = "indentro"
   `add tables <stem>` for a table, or `add book <stem>` for running text;
   run `scripts/dry_run.py <stem>` first to see that only your corrections
   change.
+  If the English is already right (a `[[fix]]` corrected it before the
+  misread was found), correct the source anyway but don't retranslate:
+  after the reprocess, run on the host
+  `python3 pipeline/keep_english.py <stem> <scan pages>`. It tells step 2
+  that the page's English belongs to the corrected source, so no later run
+  translates the page again and replaces English you have checked. Run it
+  without page numbers to list the pages whose source changed since their
+  translation; read each one first, and keep the English only where it is
+  right for the corrected words. The source is then accurate for any later
+  use (a retranslation with a better model, search) and the book is
+  unchanged.
 - **The source is right, the English is wrong:** `[[fix]]` for running
   text, `[[table_fix]]` for a table cell, `[terms]` for a term used
   throughout the book. Rerun: `apply_overrides.py`, then the PDFs.

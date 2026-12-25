@@ -92,7 +92,9 @@ continuation sheet, so it can't key anything durable.)
                          is reported when it no longer matches. Only what
                          the corrected text feeds is translated again: the
                          changed table cells, or the page if its running
-                         text changed.
+                         text changed -- unless keep_english.py records
+                         that the page's English (already right, from a
+                         [[fix]]) stays for the corrected source.
 
 Hand edits of whole pages live beside it, in books/<stem>.edits/: one file
 per page, scan-0091.txt, made by edit_page.py. Everything below the file's

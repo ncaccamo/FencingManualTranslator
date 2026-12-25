@@ -260,7 +260,7 @@ def new_spread(doc, src, src_idx, struct, *, cont=False, rotate=0, side=None):
     trusted = pn and not str(pn).startswith("[")
     tag = (f"Page {pn}{'  (cont.)' if cont else ''}" if trusted
            else "(cont.)" if cont else None)
-    hdr = _render.curly_apostrophes((struct.get("header") or "").replace("\n", " ").strip())
+    hdr = _render.typeset((struct.get("header") or "").replace("\n", " ").strip())
     if side and "\t" not in hdr and len(hdr.split()) <= 12:
         # the book's places (reviewer, 2026-10-18): number on its side, top
         # or bottom; the head where the book sets it. "(cont.)" stays on top.

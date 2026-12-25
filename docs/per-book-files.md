@@ -264,9 +264,38 @@ cannot match anything that is right (`show_page.py`, or a dry run).
 |---|---|---|
 | a table | `queue.py add reprocess <stem>`, then `add tables <stem>` | only the table cells whose text changed |
 | the running text | `queue.py add book <stem>` (it reprocesses first, then translates the changed pages) | that page's running text |
+| the running text, but its English is already right (a `[[fix]]` corrected it) | `queue.py add reprocess <stem>`, then on the host `python3 pipeline/keep_english.py <stem> <scan>` | nothing: the source is corrected, the English stays |
 
 Before the reprocess, `scripts/dry_run.py <stem>` shows every page it
 would change: it should list only your corrections. Then the PDFs.
+
+**Correcting the source without retranslating.** Often the misread was
+found because its English was wrong, and a `[[fix]]` has already put the
+English right. The source correction is still worth making: the source
+text is what any later retranslation (with a better model, say) starts
+from, and what search, evaluation or a transcription would use. But step 2
+remembers which source text each page's English was translated from
+(`intermediate/translated_from.json`), so after the reprocess the page
+counts as *changed*, and the next step-2 run on the book translates it
+again, replacing English you have checked. `keep_english.py` (host) settles
+that: it records the corrected source as the one the page's English
+belongs to.
+
+```
+python3 pipeline/keep_english.py <stem>              # list the pages whose source changed
+python3 pipeline/keep_english.py <stem> 175,183      # keep their English
+python3 pipeline/keep_english.py <stem> --changed    # keep it on every changed page
+```
+
+Read each page first (`show_page.py`): keep the English only where it is
+right for the corrected words; where it is not, translate the page
+instead (`2_translate.py <stem> --pages N`). Nothing else changes: not
+the English, not the fixes, not the PDFs. A hand-edited page's edit file
+gets the new fingerprint too. Each use is logged in
+`intermediate/english_kept.json`. Until a page is settled one way or the
+other, the review report lists it ("the page's source text changed after
+it was translated"). A picture caption is separate: a corrected caption
+loses its English at the reprocess and is translated again by itself.
 
 Prefer `[[ocr_fix]]` to a `[[fix]]` / `[[table_fix]]` on the English when
 the cause is a misreading: the English fix hides the error but leaves the
@@ -368,7 +397,7 @@ III.5a). The original is kept in `books/_alt/`.
 | A running head is wrong, or shouldn't be there | `[pages.N] header` |
 | A running head's English is wrong | `[headers]` |
 | A term should always be rendered one way in this book | `[terms]`, then retranslate the pages that use it |
-| The OCR misread a word (the scan prints something else) | `[[ocr_fix]]`, then reprocess and translate what it feeds |
+| The OCR misread a word (the scan prints something else) | `[[ocr_fix]]`, then reprocess and translate what it feeds (or `keep_english.py` where the English is already right) |
 | A word or sentence in the English is wrong | `[[fix]]` |
 | A table cell's English is wrong (one fix covers every page with the same cell) | `[[table_fix]]` |
 | A paragraph or page needs rewriting, or a line is missing | `edit_page.py` (`<stem>.edits/`) |

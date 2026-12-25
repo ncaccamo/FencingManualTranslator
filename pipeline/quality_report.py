@@ -1306,6 +1306,24 @@ def check_book(folder: str) -> list:
                     add(f["scan"], CHECK, "override", f"[[ocr_fix]] {f['find'][:50]!r} → "
                         f"{f['replace'][:50]!r}: its text is not in the page's OCR -- the page was "
                         "read again: rewrite the correction or remove it")
+    # source corrected after the page was translated (an [[ocr_fix]], a
+    # re-read, a patched scan): the next step-2 run would translate the page
+    # again and replace English that may already be checked (2026-12-25:
+    # 10 such pages in Danet, 11 in five other books, none listed anywhere)
+    _fp = f"{folder}/intermediate/translated_from.json"
+    if os.path.exists(_fp):
+        try:
+            _fps = json.load(open(_fp, encoding="utf-8")).get("pages") or []
+        except ValueError:
+            _fps = []
+        if len(_fps) == len(ex):
+            _stem = os.path.basename(folder)[:-len("_translated")]
+            for s, (t, f) in enumerate(zip(ex, _fps), 1):
+                if f and s not in edits and not _tx.fingerprint_matches(f, t):
+                    add(s, CHECK, "source changed", "the page's source text changed after it was "
+                        "translated, so the next step-2 run will translate it again -- if the "
+                        f"English is right, keep it: python3 pipeline/keep_english.py {_stem} {s}; "
+                        f"if not, translate it: 2_translate.py {_stem} --pages {s}")
     if edits:
         stale = {s for s, e in edits.items()
                  if s <= len(ex) and e["source"] and not _tx.fingerprint_matches(e["source"], ex[s - 1])}

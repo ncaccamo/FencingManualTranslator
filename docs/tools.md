@@ -76,6 +76,7 @@ The per-book files these write are described in [per-book-files.md](per-book-fil
 | `pipeline/patch_scan.py` | container | Replace pages of a scan with pages from another copy, keeping the work done on the rest. |
 | `pipeline/split_spreads.py` | container | Split a scan of two-page spreads into one book page per scan page. |
 | `pipeline/reprocess_extracted.py` | container | Rebuild `extracted.txt` from a saved `raw_ocr.txt` (no model). |
+| `pipeline/keep_english.py` | host | After a source correction (`[[ocr_fix]]`, re-read, patched scan) on a page whose English is already right: records the corrected source as the one the English belongs to, so step 2 never retranslates the page. No page numbers = list the pages whose source changed since their translation. Changes no English. |
 | `scripts/rename_book.py` | host | Rename a book's stem in every place it lives (books/, processed/, evals/), in step. `--dry-run`. |
 | `scripts/make_book_meta.py` | host | `books/<stem>.meta.json` for the PDF cover, from `books/library.md`. |
 | `scripts/library_holdings.py` | host | Rewrites the "Holdings" section of `books/library.md` (what you have, and where). |

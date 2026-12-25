@@ -320,7 +320,7 @@ class Flow:
         self.folio = str(page_num) if trusted else ""
         if self.page is not None and not self.open and self.y > COL.y0 + 1 and compact:
             self.y += FS * 0.7
-        header = _render.curly_apostrophes(header or "")
+        header = _render.typeset(header or "")
         if "\t" not in header and len(header.split()) > 12:   # a title, not a running head
             self.release()
             self._flow(_render.layout(f"<i>{header}</i>", COL.width, FS - 1),
@@ -399,7 +399,7 @@ class Flow:
         # skipped-number pages that's a meaningless sheet ordinal, so drop
         # it and leave just the section rule.
         trusted = page_num and not str(page_num).startswith("[")
-        header = _render.curly_apostrophes(header or "")
+        header = _render.typeset(header or "")
         two_part = "\t" in header
         header_left, header_right = (
             [s.strip() for s in header.split("\t", 1)] if two_part

@@ -6972,5 +6972,45 @@ def test_a_fix_on_a_hand_edited_page_is_reported():
     assert qr.hidden_fixes({"fix": []}, edits, False) == []
 
 
+def test_keep_english_settles_a_corrected_source():
+    """2026-12-25: an [[ocr_fix]] on a page whose English a [[fix]] already
+    put right made the page count as changed (translated_from.json), so the
+    next step-2 run would have retranslated it -- 21 such pages sat unlisted
+    in six books. keep_english.changed_pages() finds them; keeping a page
+    records the corrected source's fingerprint, after which it is no longer
+    changed. Unchanged pages are never listed."""
+    import keep_english as ke
+    import _translate as tx
+    old = "BODY_TEXT:\nLe tireur avance commissando."
+    new = "BODY_TEXT:\nLe tireur avance camminando."
+    same = "BODY_TEXT:\nRien ne change."
+    fps = [tx.page_fingerprint(old), tx.page_fingerprint(same)]
+    assert ke.changed_pages([new, same], fps) == [1]
+    fps[0] = tx.page_fingerprint(new)
+    assert ke.changed_pages([new, same], fps) == []
+    assert ke.spec([3, 4, 5, 9, 11, 12]) == "3-5,9,11-12"
+
+
+def test_american_spelling_at_draw_time():
+    """2026-12-25 (owner: "I want American English"): about 300 British forms
+    in 22 books. The PDFs convert a fixed word list where text is drawn;
+    words that only look British (exercise, treatise, remise), kept terms
+    in italics, titles in [brackets], «quotes» and the society «Le Sabre"
+    stay as written; case is kept."""
+    import _spelling as sp
+    import _render as R
+    f = sp.american_spelling
+    assert f("The Honour of the duellists, in the centre; HONOUR.") == \
+        "The Honor of the duelists, in the center; HONOR."
+    assert f("he practised a skilful defence, travelling") == "he practiced a skillful defense, traveling"
+    assert f("exercise surprise treatise remise advise emphasis") == "exercise surprise treatise remise advise emphasis"
+    assert f("the <i>sabre</i> and the sabre [Le Sabre de Paris] «centre»") == \
+        "the <i>sabre</i> and the saber [Le Sabre de Paris] «centre»"
+    assert f('the Society "Le Sabre"') == 'the Society "Le Sabre"'
+    assert f("Grey Musketeers, grey colour") == "Grey Musketeers, gray color"
+    assert f('<td class="centre">favour</td>') == '<td class="centre">favor</td>'
+    assert R.typeset("the fencer's honour") == "the fencer’s honor"
+
+
 if __name__ == "__main__":
     sys.exit(_run_plain())
