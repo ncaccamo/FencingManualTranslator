@@ -7158,5 +7158,15 @@ def test_gallica_logo_and_library_stamp_are_no_running_head():
     drop_scan_apparatus(pages)
     assert [p["header"] for p in pages] == ["", "", "", "BIBLIOTHÈQUE DU SPORT", "DE L'ESCRIME"]
 
+def test_kept_term_plural_in_i_of_a_word_in_io():
+    """2026-12-25 (card enr-raddoppi-plural): Enrichetti's <i>raddoppi</i>
+    (plural of the kept term <i>raddoppio</i>) was listed as "not a kept
+    term": the check tried "raddoppo", never "raddoppio"."""
+    import quality_report as Q
+    assert "raddoppio" in Q.kept_term_stems("raddoppi")
+    assert "sforzo" in Q.kept_term_stems("sforzi")
+    assert "croisé" in Q.kept_term_stems("croisés")
+    assert "appuntata" in Q.kept_term_stems("appuntate")
+
 if __name__ == "__main__":
     sys.exit(_run_plain())

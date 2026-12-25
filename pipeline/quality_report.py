@@ -264,6 +264,15 @@ def caption_misreads(figs: dict, ex: list) -> list:
     return out
 
 
+def kept_term_stems(w):
+    """The forms a word left in italics may have as a kept term: plurals and
+    inflections (croisés, épées, appuntate, sforzi → sforzo), and the Italian
+    plural in -i of a word in -io (raddoppi → raddoppio; card
+    enr-raddoppi-plural, 2026-12-25)."""
+    return {w, w.rstrip("s"), w[:-1] + "a", w[:-1] + "o", w[:-1] + "e",
+            w[:-2] + "a", w[:-2] + "o", w + "o"}
+
+
 def term_items_left(left: list, src: str, en: str, table: list, book_terms: dict) -> list:
     """Of the term items step 2 recorded for a page (term_checks.json), the
     ones the page's current English still breaks: a [[fix]], a page edit or a
@@ -906,8 +915,9 @@ def check_book(folder: str) -> list:
     pn = open(f"{I}/page_numbers.txt", encoding="utf-8").read().split("\n")
     import _render
     # a page the reviewer left out (library / digitiser text) is not in the PDFs
-    tr = ["[Empty page]" if t == _render.LEFT_OUT else t
-          for t in _render.apply_left_out(tr, os.path.basename(folder)[:-len("_translated")])]
+    tr = _render.apply_left_out(tr, os.path.basename(folder)[:-len("_translated")])
+    left_out = {i for i, t in enumerate(tr) if t == _render.LEFT_OUT}
+    tr = ["[Empty page]" if t == _render.LEFT_OUT else t for t in tr]
     hmap = _render.header_map(I)          # with two-part heads either way round
     figs = json.load(open(f"{I}/figures.json", encoding="utf-8")) \
         if os.path.exists(f"{I}/figures.json") else {}
@@ -937,7 +947,10 @@ def check_book(folder: str) -> list:
                 "-- a \"not\" lost, or a passage left out")
         for level, kind, detail in translation_issues(src, t) + text_marks(src, t):
             add(s, level, kind, detail)
-        if raw and i < len(raw):
+        # a left-out page prints no English, so its title has nothing to be
+        # lost from (Blengini pdf 5, an owner's name label: card
+        # blen-amati-label, 2026-12-25)
+        if raw and i < len(raw) and i not in left_out:
             rb = raw[i].split("BODY_TEXT:", 1)[1] if "BODY_TEXT:" in raw[i] else ""
             h = (re.search(r"(?m)^HEADER: (.*)$", e) or [None, ""])[1].strip()
             eb = e.split("BODY_TEXT:", 1)[1] if "BODY_TEXT:" in e else ""
@@ -1198,8 +1211,7 @@ def check_book(folder: str) -> list:
             kept |= {w.lower() for w in re.findall(r"[^\W\d_][\w'’-]*", chunk)}
 
     def is_kept(w):                       # plurals and inflections: croisés, épées, appuntate
-        stems = {w, w.rstrip("s"), w[:-1] + "a", w[:-1] + "o", w[:-1] + "e", w[:-2] + "a", w[:-2] + "o"}
-        return bool(stems & kept)
+        return bool(kept_term_stems(w) & kept)
     import _pagekind
     glossary = {k for k, v in _pagekind.book_page_kinds(
         [clean_vlm_extraction(e) if e.strip() else "" for e in ex]).items() if v == "glossary"}
