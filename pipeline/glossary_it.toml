@@ -1010,6 +1010,12 @@ source = ["più fermo"]
 line = '''"a più fermo", "più fermo" in a fencing sense is an OCR misreading of "a piè fermo" → firm-footed'''
 
 [[term]]
+id = "finche"
+kind = "translate"
+source_re = '''(?i)\bfin(?:ché|che|\s+che|o\s+a\s+che)\b'''
+line = '''finché, fin che, fino a che + a verb of lasting or allowing ("finché le forze glielo permetteranno", "fin che avrà lena") → as long as; + an end point reached ("fino a che il pugno sarà stanco", "fino a che arriverà ad eseguirle") → until'''
+
+[[term]]
 id = "heading-numbers"
 kind = "translate"
 source_re = '''(?i)\b(?:capitolo|parte|lezione|libro|titolo|articolo|sezione|capo)\s+(?:prim|second|terz|quart|quint|sest|settim|ottav|non|decim|[IVXLC]+\b|\d)|\b(?:prim|second|terz|quart|quint)[oa]\s+(?:parte|capitolo|lezione)\b'''

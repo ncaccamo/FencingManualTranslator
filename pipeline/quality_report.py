@@ -481,6 +481,43 @@ def english_only_issues(tr: list, figs: dict, tables: dict) -> list:
     return out
 
 
+def _edit_has_fix(text: str, find: str, replace: str) -> bool:
+    """Does an edited page already carry this fix? Line by line, since an
+    edit file may hold the same words in another shape (table cells): every
+    line the fix changes is on the page; a fix that only removes text is
+    done when the removed text is gone."""
+    if replace and replace in text:
+        return True
+    old = {ln.strip() for ln in find.split("\n")}
+    new = [ln.strip() for ln in replace.split("\n") if ln.strip() and ln.strip() not in old]
+    if new:
+        return all(ln in text for ln in new)
+    return find not in text
+
+
+def hidden_fixes(ov: dict, edits: dict, french: bool = True) -> list:
+    """[[fix]]es on hand-edited pages (books/<stem>.edits/) whose result is
+    not in the edit file: [(scan, fix)]. A page edit replaces the page, so
+    such a fix never applies and its decision is silently lost -- 53 were
+    found by hand on 2026-12-23. A fix whose wording the edit file already
+    has (as written, or under the italics rules), or a deletion already
+    made, is fine."""
+    out = []
+    house = _tx._house_fixes(ov, french)["fix"] if ov.get("fix") else []
+    for f, g in zip(ov.get("fix", []), house):
+        e = edits.get(f.get("scan"))
+        if e is None:
+            continue
+        text = e["text"]
+        if "prepend" in f:
+            if any(p.strip() and p.strip() in text for p in (f["prepend"], g["prepend"])):
+                continue
+        elif any(_edit_has_fix(text, x["find"], x["replace"]) for x in (f, g)):
+            continue
+        out.append((f["scan"], f))
+    return out
+
+
 def fix_status(tr: list, ov: dict, french: bool, edited=()) -> list:
     """Each [[fix]] / [[table_fix]] against the text now: [(scan, what,
     status)]. "pending" = apply_overrides.py has not run since it was added;
@@ -1277,6 +1314,17 @@ def check_book(folder: str) -> list:
             add(s, CHECK, "hand edit", f"the page's source text changed after it was edited "
                 f"by hand -- compare books/{os.path.basename(folder)[:-len('_translated')]}"
                 f".edits/scan-{s:04d}.txt with the page")
+        # a [[fix]] on an edited page never applies (the edit replaces the
+        # page): listed unless the edit file has its wording
+        if _ov:
+            _stem = os.path.basename(folder)[:-len("_translated")]
+            for s, f in hidden_fixes(_ov, edits, _rules is not TERM_RULES_IT):
+                what = (f"prepend {f['prepend'][:50]!r}" if "prepend" in f
+                        else f"{f['find'][:50]!r} → {f['replace'][:50]!r}")
+                add(s, CHECK, "override", f"[[fix]] {what}: the page is edited by hand "
+                    f"(books/{_stem}.edits/scan-{s:04d}.txt), so the fix never applies and the "
+                    "edit file does not have its wording -- make the change in the edit file, "
+                    "or remove the fix")
 
     # the review page's answers (books/<stem>.review, review_page.py): an
     # item marked "fine as is" is decided -- kept in the JSON as ACCEPTED,

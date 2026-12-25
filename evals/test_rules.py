@@ -6054,7 +6054,9 @@ def test_a_page_too_long_for_the_whole_prompt_gets_the_page_prompt():
     window (2026-11-11: 34 of 68 French test pages cut off). A page that
     fits gets the whole prompt, word for word as before; one that does not
     gets the page prompt (its own term entries, after the examples); and a
-    reply cut off under the whole prompt is retried with the page prompt."""
+    reply cut off under the whole prompt is retried with the page prompt.
+    (2026-12-25: the short page went from 12 sentences to 5 when the French
+    prompt grew past the point where ~610 characters still fit.)"""
     import _translate as T
     keep = (T.translate_with_llama, T.LAST_CUT, T.PROMPT_TEMPLATE, T.BOOK_LANG)
     T.BOOK_LANG = "French"
@@ -6072,9 +6074,9 @@ def test_a_page_too_long_for_the_whole_prompt_gets_the_page_prompt():
             return english(n)
         return fake
     try:
-        assert T.prompt_fits(T.PROMPT_TEMPLATE, " ".join([sentence] * 12)) and not T.prompt_fits(T.PROMPT_TEMPLATE, " ".join([sentence] * 60))
-        T.translate_with_llama = model(12)                     # a short page: the whole prompt
-        assert not T.translate_page(page(12), 12, 20, st()).startswith("[")
+        assert T.prompt_fits(T.PROMPT_TEMPLATE, " ".join([sentence] * 5)) and not T.prompt_fits(T.PROMPT_TEMPLATE, " ".join([sentence] * 60))
+        T.translate_with_llama = model(5)                      # a short page: the whole prompt
+        assert not T.translate_page(page(5), 12, 20, st()).startswith("[")
         assert sent[0].startswith(T.PROMPT_TEMPLATE) and "TERMS ON THIS PAGE" not in sent[0]
         del sent[:]
         T.translate_with_llama = model(60)                     # a long page: the page prompt
@@ -6084,9 +6086,9 @@ def test_a_page_too_long_for_the_whole_prompt_gets_the_page_prompt():
         assert "KEEP in the original language" in p and "flèche → <i>flèche</i>" in p      # rule 2 and the book's terms stay
         assert len(p) < len(T.PROMPT_TEMPLATE) + len(page(60)) - 8000
         del sent[:]
-        T.translate_with_llama = model(12, cut_first=True)     # the estimate was wrong: cut, then the page prompt
+        T.translate_with_llama = model(5, cut_first=True)     # the estimate was wrong: cut, then the page prompt
         s = st()
-        assert not T.translate_page(page(12), 12, 20, s).startswith("[") and s["page_cut"] is False
+        assert not T.translate_page(page(5), 12, 20, s).startswith("[") and s["page_cut"] is False
         assert len(sent) == 2 and "TERMS ON THIS PAGE" not in sent[0] and "TERMS ON THIS PAGE" in sent[1]
     finally:
         T.translate_with_llama, T.LAST_CUT, T.PROMPT_TEMPLATE, T.BOOK_LANG = keep
@@ -6947,6 +6949,27 @@ def test_book_terms_quiet_the_glossary_wording_check():
         assert not any("against the glossary" in d for _, k, d in qr.translation_issues(src, t) if k == "wording")
     finally:
         qr._book_terms, qr._rules = saved
+
+
+def test_a_fix_on_a_hand_edited_page_is_reported():
+    """2026-12-24: 53 [[fix]]es sat on hand-edited pages (books/<stem>.edits/),
+    where they never apply -- the edit replaces the page -- and nothing said
+    so. The review report now lists such a fix, unless the edit file already
+    has its wording (as written or with the italics rules) or the deletion
+    is already made. Pages without an edit file are not touched."""
+    import quality_report as qr
+    ov = {"fix": [
+        {"scan": 5, "find": "Engages in quarte", "replace": "Engages in quarta"},
+        {"scan": 5, "find": "second tempo", "replace": "second time"},
+        {"scan": 5, "find": "old margin\n", "replace": ""},
+        {"scan": 5, "find": "A.\nEngagement of quarta", "replace": "A.\nEngages in quarta"},
+        {"scan": 6, "find": "x", "replace": "y"},
+    ]}
+    # the edit file holds the words in table cells: line-by-line still finds them
+    edits = {5: {"text": "<td>A.</td><td>Engages in quarta</td> then second tempo.", "source": ""}}
+    got = [(s, f["replace"]) for s, f in qr.hidden_fixes(ov, edits, False)]
+    assert got == [(5, "second time")], got
+    assert qr.hidden_fixes({"fix": []}, edits, False) == []
 
 
 if __name__ == "__main__":

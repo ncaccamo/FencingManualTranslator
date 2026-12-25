@@ -464,6 +464,12 @@ never = ["time-hit"]
 line = '''contre-temps, contretemps → counter-time (never "time-hit")'''
 
 [[term]]
+id = "faux-temps"
+kind = "translate"
+source = ["faux temps", "faux-temps"]
+line = '''faux temps (a false movement or fine feint made to draw the opponent) → false tempo (never "time-hit")'''
+
+[[term]]
 id = "les-avances"
 kind = "translate"
 source = ["avancés"]
@@ -1087,7 +1093,7 @@ id = "grande-force"
 kind = "translate"
 group = "ordinary"
 source = ["grande force", "de première force"]
-line = '''grande force, de première force → great skill, first-rate'''
+line = '''fort, force meaning ability ("fort à l'épée", "les plus forts amateurs", "à forces égales"), grande force, de première force → skilled, skill, great skill, first-rate (strong / strength only for physical force: a strong parry, pressing with force)'''
 
 [[term]]
 id = "vicieux"
@@ -1183,6 +1189,12 @@ id = "manchette"
 kind = "translate"
 source = ["manchette"]
 line = '''manchette → wrist'''
+
+[[term]]
+id = "saber-cuts"
+kind = "translate"
+source_re = '''(?i)\bcoups?\s+(?:de\s+(?:tête|figure|flanc|ventre|banderole|manchette)|à\s+la\s+tête|au\s+ventre)\b'''
+line = '''saber cuts: with the saber, coup de tête / de figure / de flanc / de ventre / de banderole / de manchette (also "coup à la tête", "coup au ventre") → cut to the head / face / flank / belly / banderole / wrist (an edge cut; with the point, or in an épée or foil book, coup stays attack / hit)'''
 
 [[term]]
 id = "tierce-basse"
