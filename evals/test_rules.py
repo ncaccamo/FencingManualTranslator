@@ -6928,5 +6928,26 @@ def test_a_fix_note_is_numbered_in_the_pdfs():
     assert _render.inline_notes(plain) == plain
 
 
+def test_book_terms_quiet_the_glossary_wording_check():
+    """2026-12-24: Marchionni's [terms] make the «volante» parries "flying";
+    the review report still said "'flying' against the glossary (volante ->
+    off the blade)" on every such page (about 40 false items with
+    Descalzi's circles). A book's [terms] outranks the glossary: the check
+    stays quiet where a term's source form is on the page and its English
+    has the flagged word. Without such a term it still fires."""
+    import quality_report as qr
+    src = "§ 65. Parate volanti. Si chiamano così quelle parate"
+    t = "§ 65. Flying parries. Those parries are so called"
+    saved = qr._book_terms, qr._rules
+    try:
+        qr._rules = qr.TERM_RULES_IT
+        qr._book_terms = []
+        assert any("against the glossary" in d for _, k, d in qr.translation_issues(src, t) if k == "wording")
+        qr._book_terms = [("parate volanti", "flying parries")]
+        assert not any("against the glossary" in d for _, k, d in qr.translation_issues(src, t) if k == "wording")
+    finally:
+        qr._book_terms, qr._rules = saved
+
+
 if __name__ == "__main__":
     sys.exit(_run_plain())

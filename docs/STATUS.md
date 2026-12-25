@@ -258,13 +258,6 @@ the operator's business and is not tracked here.)
    sit on a picture (Kirchhoffer pdf 103's vignette, so the stamp stays).
    A stamp printed in every copy of a page across a book (same size, same
    ink) is a likely signal.
-17. **The review report's glossary wording check ignores a book's own
-   `[terms]`.** When a book decides a different rendering (Marchionni's and
-   Descalzi's «volante» parries and circles → "flying", 2026-12-24), its
-   pages still show "'flying' against the glossary (volante → off the
-   blade)". The check should skip a rule where the book's `[terms]` covers
-   the source form. Today each such item is answered "leave it" on the
-   review page.
 
 ## Not yet tested
 

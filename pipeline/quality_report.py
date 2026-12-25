@@ -264,7 +264,7 @@ def translation_issues(src: str, t: str) -> list:
     for fr, wrong, rule in _rules:
         if re.search(fr, src, re.I):
             w = re.search(wrong, re.sub(r"<i>.*?</i>", "", body), re.I)
-            if w:
+            if w and not _book_term_covers(src, w.group(0)):
                 out.append((CHECK, "wording", f"{w.group(0)!r} against the glossary ({rule})"))
     if _rules is TERM_RULES_IT:
         for fr, wrong, rule in ITALIC_RULES_IT:
@@ -583,6 +583,17 @@ def page_map(folder: str, n: int) -> dict:
 
 
 _rules = TERM_RULES      # the book's language's list, set by check_book()
+_book_terms = []         # the book's own [terms] as (source, English), set by check_book()
+
+
+def _book_term_covers(src: str, word: str) -> bool:
+    """The book's [terms] decide this rendering: one of its source forms is
+    on the page and its English has the flagged word (Marchionni's and
+    Descalzi's «volante» parries / circles -> "flying", 2026-12-24, against
+    the language-wide volante -> off the blade). A book's choice outranks
+    the glossary, so the glossary's wording check stays quiet there."""
+    s, w = src.lower(), word.lower()
+    return any(k in s and w in re.sub(r"<[^>]+>", "", v).lower() for k, v in _book_terms)
 
 
 def _edits(a: str, b: str) -> int:
@@ -780,9 +791,14 @@ def page_turn_splits(tr: list) -> list:
 
 
 def check_book(folder: str) -> list:
-    global _rules
+    global _rules, _book_terms
     _rules = TERM_RULES_IT if _tx.book_language(
         os.path.basename(folder)[:-len("_translated")]) == "Italian" else TERM_RULES
+    try:
+        _book_terms = [(str(k).lower(), str(v)) for k, v in
+                       _overrides.load(os.path.basename(folder)[:-len("_translated")])["terms"].items()]
+    except _overrides.OverridesError:
+        _book_terms = []
     I = f"{folder}/intermediate"
     ex = _pageio.split_pages(open(f"{I}/extracted.txt", encoding="utf-8").read())
     tr = _pageio.split_pages(open(f"{I}/translation.txt", encoding="utf-8").read())
