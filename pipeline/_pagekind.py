@@ -46,15 +46,18 @@ def _lines(text: str) -> list:
 def glossary_entries(text: str) -> list:
     """(line index, headword, separator) of each glossary-shaped line, line
     indices into _lines(text). A headword of more than five words, one in
-    capitals (a heading), or a definition under four words (a name list's
-    "— Torino") does not count."""
+    capitals (a heading) unless a ";" or "," opens its definition (a
+    glossary printed in capitals: «ÉCRASER LE FER; trop appuyer…», Prévost
+    1886 -- a heading never runs on that way), or a definition under four
+    words (a name list's "— Torino") does not count."""
     out = []
     for n, line in enumerate(_lines(text)):
         m = _ENTRY.match(line)
         if not m:
             continue
         head = m.group("head").strip().rstrip(",").rstrip()
-        if len(head.split()) > 5 or head.isupper() or len(m.group("rest").split()) < 4:
+        caps_heading = head.isupper() and m.group("sep").strip()[:1] not in (";", ",")
+        if len(head.split()) > 5 or caps_heading or len(m.group("rest").split()) < 4:
             continue
         out.append((n, head, m.group("sep")))
     return out

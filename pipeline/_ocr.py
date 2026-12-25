@@ -312,6 +312,19 @@ def start_vlm_server(restart=False):
     return None
 
 
+def ocr_zoom(rect) -> float:
+    """The render scale for a page: 300 dpi, unless the page box is so small
+    that 300 dpi gives the model under 1000 px on the long side -- then the
+    long side is made VLM_MAX_DIMENSION. Marchionni-Errichetti's 69 x 104 pt
+    pages came out 288 x 434 px from a 575 x 870 px scan, and the model
+    invented text on every page (2026-12-25)."""
+    z = 300 / 72
+    long_side = max(rect.width, rect.height)
+    if long_side and long_side * z < 1000:
+        z = VLM_MAX_DIMENSION / long_side
+    return z
+
+
 def prepare_image_for_vlm(img: Image.Image, max_dimension: int = VLM_MAX_DIMENSION, quality: int = 92) -> tuple:
     """Resize to olmOCR-2's documented longest-dimension spec and encode.
     Quality can stay high: the image itself is small, so it costs little."""
@@ -486,7 +499,8 @@ def main():
                     extracted_pages.append(saved[i])
                     continue
                 page = doc[i]
-                mat = fitz.Matrix(300/72, 300/72)
+                z = ocr_zoom(page.rect)
+                mat = fitz.Matrix(z, z)
                 pix = page.get_pixmap(matrix=mat)
                 img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
                 img = preprocess_for_ocr(img)

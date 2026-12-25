@@ -157,10 +157,32 @@ def title_issues(raw_body: str, header: str, ex_body: str, tr: str,
         have = {_norm_title(l) for l in lines} | {_norm_title(captions)} \
             | (set() if twice else {_norm_title(header)} | {_norm_title(x) for x in header.split("\t")})
         nt = _norm_title(t)
-        if nt and nt not in have and not any(nt in c for c in (_norm_title(captions),) if c):
+        # a [[fix]] put the title back in the English: the English opens with
+        # a line in capitals the source body does not open with (Vigeant pdf
+        # 11 "THIS WORK HAS BEEN PRINTED" for the lost «CET OUVRAGE A ÉTÉ TIRÉ»)
+        def caps_line(x):
+            x = re.sub(r"</?i>", "", x or "")
+            letters = [c for c in x if c.isalpha()]
+            return len(letters) >= 4 and sum(c.isupper() for c in letters) >= 0.8 * len(letters)
+        en_lines = [l for l in _body(tr).strip("\n").split("\n") if l.strip() and not l.startswith("⟦MARGIN")]
+        restored = bool(en_lines) and caps_line(en_lines[0]) and caps_line(t) \
+            and not (lines and caps_line(lines[0])) and not twice and _norm_title(header) != nt
+        if nt and nt not in have and not restored and not any(nt in c for c in (_norm_title(captions),) if c):
             out.append((CHECK, "title", f"the OCR read the title {t!r} at the top of the "
                         "page, but the page text lost it"))
     et = lead_title(ex_body)
+    # a plate page whose label is its caption ([pages.N] caption "Tav. III"
+    # for the OCR's «TAV.III»; Bruno 10 plates, Descalzi 6): the caption
+    # carries the title, as for the OCR half above
+    squash = lambda x: re.sub(r"[\W_]", "", (x or "").lower())
+    ec, cc = squash(et), squash(captions)
+    if et and len(ec) >= 4 and cc and (ec in cc or (len(cc) >= 4 and ec.startswith(cc))):
+        et = ""
+    # a bare plate label whose numeral the OCR misread, the caption set right
+    # (Descalzi «TAV. XIV.» on the plate the caption calls «TAV. XXIX.»)
+    lab = re.match(r"(?i)\s*(tav|tavola|planche|pl|plate)\b[\s.\-]*[ivxlcdm\d]+[\s.\-ivxlcdm\d]*$", et or "")
+    if lab and re.match(r"(?i)\s*" + lab.group(1) + r"\b", captions or ""):
+        et = ""
     if et:
         tl = [l for l in _body(tr).strip("\n").split("\n")
               if l.strip() and not l.startswith("⟦MARGIN")]
@@ -242,6 +264,47 @@ def caption_misreads(figs: dict, ex: list) -> list:
     return out
 
 
+def term_items_left(left: list, src: str, en: str, table: list, book_terms: dict) -> list:
+    """Of the term items step 2 recorded for a page (term_checks.json), the
+    ones the page's current English still breaks: a [[fix]], a page edit or a
+    rule change since may have mended them (Grisier pdf 601: «tac au tac»
+    "missing" though <i>tac-au-tac</i> is there; André pdf 78: "stop-hit" that
+    renders the page's «coup d'arrêt»). A book term item stays as recorded."""
+    import _glossary_table as _GT
+    now = set()
+    for t, w in _GT.findings(table, src, en, book_terms):
+        now.add(("missing", _GT.source_hit(t, _GT.running_text(src)).lower())
+                if w == "(missing)" else ("written", w.lower()))
+    out = []
+    for what in left:
+        mw = re.search(r'written "(.+?)"', what)
+        mm = re.search(r"«(.+?)» kept in \w+ is missing", what)
+        key = ("written", mw.group(1).lower()) if mw else ("missing", mm.group(1).lower()) if mm else None
+        if "(book term)" in what or key is None or key in now:
+            out.append(what)
+    return out
+
+
+def caption_in_text(found: list, body: str) -> bool:
+    """Is every caption line the caption reading found already a line of
+    the page's own text (which the PDFs print under the picture)? The
+    caption reading can misread what the page text has right («Primo.» for
+    «Prime.», Vauresmont pdf 30), and a plate's list gives only the labels
+    of lines printed in full («N. 1» for «N.1 Fioretto montato…», Enrichetti
+    plate VI). A short line must be a whole line or a line's label."""
+    from difflib import SequenceMatcher
+    sq = lambda x: re.sub(r"[\W_]", "", (x or "").lower())
+    b_lines = {sq(l) for l in body.split("\n")} - {""}
+    b_all = sq(body)
+
+    def printed(line):
+        q = sq(line)
+        return (not q or q in b_lines or (len(q) >= 12 and q in b_all)
+                or (len(q) <= 4 and any(b.startswith(q) for b in b_lines))
+                or (len(q) >= 5 and any(SequenceMatcher(None, q, b).ratio() >= 0.8 for b in b_lines)))
+    return bool(found) and all(printed(l) for f_ in found for l in f_.split("\n"))
+
+
 def translation_issues(src: str, t: str) -> list:
     """The per-page checks on a translation: [(level, kind, detail)].
     `src` is the page's French body, `t` its translation.txt entry. Shared
@@ -281,7 +344,8 @@ def translation_issues(src: str, t: str) -> list:
     # footnote block, followed by the note's first word)
     def notes(x):
         body, _, block = (x or "").partition("___FOOTNOTES___")
-        mark, word = r"\((?:\d{1,2}|\*{1,3})\)", r"[ \t.]*(?:<i>|[«“\"])?[^\W\d_]"
+        # (an ellipsis may follow the opening quote: «(2) “.... his Knights», Florio pdf 28)
+        mark, word = r"\((?:\d{1,2}|\*{1,3})\)", r"[ \t.]*(?:<i>|[«“\"])?[ \t.…]*[^\W\d_]"
         return (len(re.findall(r"(?m)^[ \t]*" + mark + word, body))
                 + len(re.findall(mark + word, block)))
     if notes(t) < notes(src):
@@ -959,6 +1023,17 @@ def check_book(folder: str) -> list:
             found = [" ".join(f_.split()) for f_ in d.get("found", []) if not _vc.is_noise(f_, head)]
             if not found:
                 continue
+            # the caption is a line of the page's own text, which the PDFs
+            # print under the picture already (Vauresmont pdf 5, Enrichetti
+            # plate VI): nothing to record. A short one must be a whole line.
+            # The caption reading can misread what the page text has right
+            # («Primo.» for «Prime.», Vauresmont pdf 30), and a plate's list
+            # gives only the labels of lines printed in full («N. 1» for «N.1
+            # Fioretto montato…», Enrichetti plate VI).
+            if not kept and s_ <= len(ex) and caption_in_text(
+                    [f_ for f_ in d.get("found", []) if not _vc.is_noise(f_, head)],
+                    ex[s_ - 1].split("BODY_TEXT:", 1)[-1]):
+                continue
             # one item per page: a plate with several captioned figures
             # (Enrichetti scan 143) is one thing to fix, not eight
             shown = " | ".join(found)
@@ -1128,16 +1203,27 @@ def check_book(folder: str) -> list:
     import _pagekind
     glossary = {k for k, v in _pagekind.book_page_kinds(
         [clean_vlm_extraction(e) if e.strip() else "" for e in ex]).items() if v == "glossary"}
-    ital = defaultdict(list)
+    ital, seen_all = defaultdict(list), defaultdict(list)
     for i, (e, t) in enumerate(zip(ex, tr)):
         if i in glossary:                 # headwords kept in italics there (rule 7b)
             continue
         src_words = {w.lower() for w in re.findall(r"[^\W\d_][\w'’-]*", e)}
-        for m in re.finditer(r"<i>([^<\s]+)</i>", _body(t)):
+        bt = _body(t)
+        for m in re.finditer(r"<i>([^<\s]+)</i>", bt):
             w = m.group(1).strip(".,;:!?").lower()
+            # a word the author names or cites, not one the model left: "is
+            # called <i>spaccata</i>", "the word <i>dérober</i>", a headword
+            # with its English after it ("<i>Frase</i> (phrase)", Enrichetti;
+            # "<i>Asseyez-vous</i> [sit down]", Grisier)
+            before = re.sub(r"<[^>]+>", "", bt[max(0, m.start() - 40):m.start()]).lower()
+            cited = re.search(r"\b(?:call(?:s|ed)?|named?|word|words|term|expression)\b"
+                              r"(?:\s+[\w'’-]+){0,2}[\s,]*(?:<i>)?$", before) \
+                or re.match(r"[.,;:]?\s*[\[(][^\])\n]{1,40}[\])]", bt[m.end():])
             if len(w) >= 4 and w in src_words and not is_kept(w):
-                ital[w].append(i + 1)
-    odd = {w: v for w, v in ital.items() if len(v) <= 2}
+                seen_all[w].append(i + 1)        # rarity counts every use
+                if not cited:
+                    ital[w].append(i + 1)
+    odd = {w: v for w, v in ital.items() if len(seen_all[w]) <= 2}
     if len(odd) > 12:                     # one entry for a long list (Marchionni: archaic arms)
         add(0, "BOOK", "kept term", f"{len(odd)} words left in the original in italics that are "
             "not kept terms -- translate them, or add them to the kept terms: " +
@@ -1247,9 +1333,18 @@ def check_book(folder: str) -> list:
     # after step 2's retry -- term_checks.json, _translate.record_term_left
     term_p = os.path.join(folder, "intermediate", "term_checks.json")
     if os.path.exists(term_p):
+        import _glossary_table as _GT
+        try:
+            _tbl = _GT.load(_lang)
+        except (KeyError, ValueError, OSError, _GT.GlossaryError):
+            _tbl = None
         for k, left in sorted(json.load(open(term_p, encoding="utf-8")).items(), key=lambda kv: int(kv[0])):
             if 1 <= int(k) <= len(tr):
                 plain = re.sub(r"<[^>]+>", "", tr[int(k) - 1] or "")
+                if _tbl is not None:
+                    e = ex[int(k) - 1]
+                    left = term_items_left(left, clean_vlm_extraction(e) if e.strip() else "",
+                                           tr[int(k) - 1] or "", _tbl, _bt)
                 for what in left:
                     # «x» written "y": listed while "y" is still on the page
                     # (a [[fix]] or [[book_fix]] since may have mended it)

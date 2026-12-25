@@ -204,6 +204,11 @@ def salvage_leaked_folio_header(parsed: list, known_headers: set) -> None:
         nl = body.find("\n")
         line1 = (body[:nl] if nl >= 0 else body).strip()
         rest = body[nl + 1:] if nl >= 0 else ""
+        # a dot leader makes it a contents entry: «AVANT-PROPOS. ...... 5»
+        # (Robaglia scan 75, Vigeant scan 17 -- the first contents line was
+        # lost; 2026-12-25). A leaked folio + head has none.
+        if re.search(r"\.\s?\.\s?\.|…", line1):
+            continue
         m = _LEAKED_HEAD_RE.match(line1)
         if not m:
             # italic title-case head after the folio ("XIV    Table des

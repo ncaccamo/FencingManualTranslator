@@ -247,6 +247,27 @@ def source_hit(term: dict, src: str) -> str:
     return ""
 
 
+def _renders(term: dict) -> set:
+    """What an entry's line gives as the English: "coup d'arrêt → stop-hit"
+    -> {"stop-hit"}."""
+    if "_renders" not in term:
+        term["_renders"] = {m.group(1).strip().lower()
+                            for m in re.finditer(r"→\s*([^(;,\"|\n]+)", term.get("line", ""))}
+    return term["_renders"]
+
+
+def _owned_by_another(terms: list, term: dict, form: str, src: str, en: str) -> bool:
+    """Is every `form` in the English the right rendering of another entry on
+    the page? "stop-hit" is forbidden for «temps d'arrêt» but is the English
+    of «coup d'arrêt»: a page with both is fine while the coups d'arrêt
+    account for every "stop-hit" (André pdf 78/79, Lamarche pdf 153)."""
+    normed = norm(src, accents=True)
+    owners = sum(len(t["_strict_re"].findall(normed)) for t in terms
+                 if t is not term and t.get("_strict_re") and form in _renders(t))
+    return owners > 0 and len(re.findall(r"(?<!\w)" + re.escape(form) + r"(?!\w)",
+                                         english_plain(en).lower())) <= owners
+
+
 def findings(terms: list, src: str, en: str, book_terms: dict = None, level: str = "retry") -> list:
     """What the entries set to `level` find on one page: a list of
     (entry, what) -- what is a forbidden form found in the English, or
@@ -258,7 +279,8 @@ def findings(terms: list, src: str, en: str, book_terms: dict = None, level: str
         if t.get("check", "off") != level or not check_applies(t, src):
             continue
         for f in forbidden_found(t, without_book_terms(t, en, book_terms)):
-            out.append((t, f))
+            if not _owned_by_another(terms, t, f, src, en):
+                out.append((t, f))
         if t["kind"] == "keep" and kept_missing(t, en) and not book_translates(t, book_terms):
             out.append((t, "(missing)"))
     return out

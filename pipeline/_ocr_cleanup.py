@@ -164,6 +164,11 @@ _SCAN_APPARATUS_RE = re.compile(
 # ("554037", "N° d'entrée … 20238."), or a stamp's short follow-on line
 _STAMP_LINE_RE = re.compile(r"^\s*(?:\d{5,}\.?|et\s+de\s+l['’]\s*[ée]ducation\s+physique"
                             r"|classement\s*\.{2,}.*)\s*$", re.I)
+# never a running head, in HEADER alone: the "Gallica" logo on Gallica's cover
+# and conditions pages (André, Dubois, Girard, Jacob, Spinnewyn, Vigeant), an
+# English library's stamp in a French / Italian book ("THE LIBRARY", Edom;
+# "BOSTON PUBLIC LIBRARY", Masiello 1887) -- 2026-12-25
+_APPARATUS_HEAD_RE = re.compile(r"^\W*gallica\W*$|\blibrary\b", re.I)
 # a bare library shelfmark on its own line ("NF Z 43-120-14", "RES 8-V-1234")
 _SHELFMARK_RE = re.compile(
     r"^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{1,4}(?:[ .\-]+[A-Z0-9]{1,6}){2,5}$")
@@ -179,7 +184,7 @@ def drop_scan_apparatus(parsed: list) -> None:
         head = (p.get("header") or "").strip()
         body = (p.get("body") or "").strip()
         body1 = body.split("\n", 1)[0].strip()
-        if _SCAN_APPARATUS_RE.search(head) or _SHELFMARK_RE.match(head):
+        if _SCAN_APPARATUS_RE.search(head) or _SHELFMARK_RE.match(head) or _APPARATUS_HEAD_RE.search(head):
             p["header"] = head = ""            # a marker in HEADER: never a running head
         is_junk = (_SCAN_APPARATUS_RE.search(f"{head}\n{body}")
                    or (body1 and _SHELFMARK_RE.match(body1) and len(body.split()) <= 4))

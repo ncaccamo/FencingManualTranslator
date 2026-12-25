@@ -258,6 +258,52 @@ the operator's business and is not tracked here.)
    sit on a picture (Kirchhoffer pdf 103's vignette, so the stamp stays).
    A stamp printed in every copy of a page across a book (same size, same
    ink) is a likely signal.
+17. **Found in the 2026-12-25 report triage (data fixes for now).**
+   Fixed in code since (cards gen-report-false-alarms, gen-step1-code-fixes;
+   each with a frozen test): step 1 keeps a contents line with a dot
+   leader that looked like a leaked head + page number (Robaglia,
+   Vigeant), blanks the "Gallica" logo and English "LIBRARY" stamps as
+   running heads, and renders a page whose 300 dpi image would be under
+   1000 px at the model's full size (Marchionni-Errichetti, before its
+   re-OCR). The review report no longer lists: a caption already printed
+   as a line of the page text; a lost title a `[[fix]]` put back; a
+   glossary in capitals (Prévost 1886); a term item the current English no
+   longer breaks; a word the author names or glosses ("called
+   <i>spaccata</i>", "<i>Frase</i> (phrase)"); a plate label carried by
+   its caption setting; a "stop-hit" that renders the page's «coup
+   d'arrêt»; a note opening with an ellipsis. The drill examples say
+   "Break ground." The per-book patches stay. Still open:
+   - A library stamp of one copy (Lyon, Danet 19 pages; Naples, Florio) or a
+     half-title read as the running head: Spinnewyn-Manoury, Vauresmont,
+     Baudry, Grisier (half-titles shown as "[Empty page]" under a head).
+     Fixed with `[pages.N] header = ""` (+ a `[[fix]]` for the title).
+     "Bibliothèque" heads stay unhandled in code: several are the
+     publisher's series title («BIBLIOTHÈQUE DU SPORT»).
+   - A running head the OCR left out though the detector boxes it and
+     both neighbours carry it: Grisier (21 pages, `[pages.N] header`).
+   - Step 2's repeated-note pass and note conversion skip low-confidence
+     pages, leaving raw "It. …" notes (Bruno pdf 33, 153, 194: six notes on
+     one page). Cleared there by `[[fix]]` with the banner.
+   - A page with two captioned pictures takes one `[pages.N] caption`
+     only (it goes to the first figure): Vauresmont pdf 57 (Veste. /
+     Masque.); Lambertini pdf 150, 154 (the second captions corrected by
+     `[[ocr_fix]]` and translated, 2026-12-25).
+   - Step 1 head reconciliation shows a wrong chapter as the running head
+     ("CHAPITRE V" on about 42 odd pages of other chapters in André), and
+     files a running head as a body title on some pages (André 7 pages:
+     needs `head_is_title = false`, step 1 + step 2 for those pages).
+   - Chapter openers where the OCR took the numeral as the page number and
+     the title as the running head (Cloutier 10 of 11 chapters; fixed by
+     `header = ""` + a `prepend`).
+   - Step 2's caption English lower-cases names and sentence starts
+     ("Scuola c. a. blengini", "fig. n. 4"): Blengini, Dubois pdf 117, 126,
+     133, 170, 176. Fixed by `caption_en`.
+   - Plates whose caption is a line of page text and that have no figure
+     record (Cordelois pdf 59, 63, 93, 97, 106, 119): the English-only PDF
+     probably leaves the plate out; a caption setting would print it twice.
+   - An overrides rewrite on 2026-12-24 (fort/force pass) dropped Edom's
+     nine `[pages.N]` caption blocks; restored from `.prefort`. Other
+     books' backups checked: no other loss.
 
 ## Not yet tested
 

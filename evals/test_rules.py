@@ -7012,5 +7012,151 @@ def test_american_spelling_at_draw_time():
     assert R.typeset("the fencer's honour") == "the fencer’s honor"
 
 
+def test_glossary_in_capitals_is_a_glossary():
+    """2026-12-25 (report triage, card gen-report-false-alarms (c)): Prévost
+    1886 prints its glossary headwords in capitals («ÉCRASER LE FER; trop
+    appuyer…», scans 50-55); headwords in capitals were all taken for
+    headings, so the pages were not a glossary and the report listed the
+    headwords as kept terms. A ";" or "," opening the definition marks an
+    entry; a heading in capitals still is none."""
+    import _pagekind as pk
+    page = ("ÉBRANLER, EMBALLER; c'est entraîner l'adversaire à prendre des parades incohérentes.\n"
+            "S'ÉBRANLER; c'est perdre la tête et se laisser ébranler par l'adversaire.\n"
+            "ÉCRASER LE FER; trop appuyer sur l'arme de l'adversaire en tout temps.\n"
+            "ÉPÉE ET FLEURET; l'épée est une arme triangulaire, longue de 83 centimètres.\n")
+    assert [h for _, h, _ in pk.glossary_entries(page)] == \
+        ["ÉBRANLER, EMBALLER", "S'ÉBRANLER", "ÉCRASER LE FER", "ÉPÉE ET FLEURET"]
+    assert pk.glossary_entries("DES PARADES. — Il y a plusieurs sortes de parades en escrime.\n") == []
+    assert pk.glossary_entries("CHAPITRE PREMIER — de la garde et de la position du corps\n") == []
+    assert sorted(pk.book_page_kinds([page, page.replace("ÉPÉE", "FENTE")])) == [0, 1]
+
+def test_note_count_reads_a_note_opening_with_an_ellipsis():
+    """2026-12-25 (card gen-report-false-alarms (h)): Florio pdf 28 has its
+    three notes in the English, but «(2) “.... his Knights» opens with a
+    quote and an ellipsis, so the count found two and the report said a
+    footnote was missing."""
+    import quality_report as Q
+    src = "Testo (1) e (2) e (3).\n\n(1) Macedo juxta arma.\n(2) ..... i suoi Cavalieri.\n(3) Questo duello."
+    en = ("Text (1) and (2) and (3).\n\n___FOOTNOTES___\n(1) “The Macedonian had taken arms.” lib. xi. "
+          "(2) “.... his Knights (of Yabda).” lib. ii. (3) This duel is reported by Livy.")
+    assert not [d for _, k, d in Q.translation_issues(src, en) if "footnote of the source" in d]
+    gone = en.replace("(3) This duel is reported by Livy.", "")
+    assert [d for _, k, d in Q.translation_issues(src, gone) if "footnote of the source" in d]
+
+def test_stop_hit_of_a_coup_d_arret_is_not_a_temps_d_arret_error():
+    """2026-12-25 (card gen-report-false-alarms (g)): "stop-hit" is forbidden
+    for «temps d'arrêt» (a pause) but is the English of «coup d'arrêt»; André
+    pdf 78/79 and Lamarche pdf 153 have both, rightly rendered, and were
+    flagged (and retried by step 2). Excused only while the coups d'arrêt
+    account for every "stop-hit"."""
+    import _glossary_table as G
+    fr = G.load("French")
+    src = "marquer un léger temps d'arrêt, qui ne doit pas être confondu avec le coup d'arrêt."
+    ok = "to mark a slight pause, which must not be confused with the stop-hit."
+    bad = "to mark a slight stop-hit, which must not be confused with the stop-hit."
+    ids = lambda en: [t["id"] for t, _ in G.findings(fr, src, en)]
+    assert "temps-d-arret" not in ids(ok)
+    assert "temps-d-arret" in ids(bad)
+    assert "temps-d-arret" in [t["id"] for t, _ in G.findings(fr, "un temps d'arrêt", "a stop-hit")]
+
+
+def test_term_items_rechecked_against_the_current_english():
+    """2026-12-25 (card gen-report-false-alarms (d)): the report listed the
+    term items step 2 recorded even after the English was mended (Grisier pdf
+    601 «tac au tac» "missing" beside <i>tac-au-tac</i>)."""
+    import _glossary_table as G
+    import quality_report as Q
+    fr = G.load("French")
+    src = "Des ripostes du tac au tac et du temps d'arrêt."
+    left = ["«tac au tac» kept in French is missing", "«temps d'arrêt» written \"stop-hit\""]
+    assert Q.term_items_left(left, src, "Of <i>tac-au-tac</i> ripostes and of the pause.", fr, {}) == []
+    assert Q.term_items_left(left, src, "Of quick ripostes and of the stop-hit.", fr, {}) == left
+    assert Q.term_items_left(["«x» written \"y\" (book term)"], src, "", fr, {}) == ["«x» written \"y\" (book term)"]
+
+def test_plate_label_carried_by_its_caption_is_not_a_lost_title():
+    """2026-12-25 (card gen-report-false-alarms (f)): a plate page whose OCR
+    body is only its label («TAV.III») and whose label went to the caption
+    setting ("Tav. III" → "Plate III") was listed as a body title lost in
+    translation (Bruno 10 plates, Descalzi 6, two with the numeral misread).
+    A real title the English lost is still listed."""
+    import quality_report as Q
+    lost = lambda body, cap: [d for _, k, d in Q.title_issues(body, "", body, "[Empty page]", "", cap)
+                              if "not a heading" in d]
+    assert lost("TAV.III\n", "Tav. III") == []
+    assert lost("TAV-XIV V X . V A T\n", "Tav. XIV") == []
+    assert lost("TAV. XIV.\n", "TAV. XXIX. — Puntata in prima contro la sciabola.") == []
+    assert lost("TAV. XIV.\n", "") != []
+    assert lost("DELLA GUARDIA.\n", "Tav. III") != []
+
+def test_title_restored_by_a_fix_is_not_lost():
+    """2026-12-25 (card gen-report-false-alarms (b)): the "title lost" check
+    reads the source, so a [[fix]] that put the lost title back in the
+    English did not clear it (Vigeant pdf 11 «CET OUVRAGE A ÉTÉ TIRÉ")."""
+    import quality_report as Q
+    raw = "\nCET OUVRAGE A ÉTÉ TIRÉ\n\nà quatre cent quatre-vingts exemplaires numérotés :\n"
+    ex = "\nà quatre cent quatre-vingts exemplaires numérotés :\n"
+    lost = lambda en: [d for _, k, d in Q.title_issues(raw, "", ex, en) if "lost it" in d]
+    assert lost("THIS WORK HAS BEEN PRINTED\nin four hundred and eighty numbered copies:") == []
+    assert lost("in four hundred and eighty numbered copies:") != []
+
+def test_caption_already_printed_as_page_text_is_not_unrecorded():
+    """2026-12-25 (card gen-report-false-alarms (a)): "caption printed here
+    but not recorded" where the caption is a line of the page text, which
+    the PDFs print under the picture already -- even when the caption
+    reading misread it (Vauresmont «Primo.» for «Prime.») or gave only a
+    plate's labels (Enrichetti plate VI «N. 1»). A caption the text lacks
+    is still listed."""
+    import quality_report as Q
+    assert Q.caption_in_text(["Primo.", "Secondo."], "\nPrime.\n\nSeconde.\n")
+    assert Q.caption_in_text(["Parade de quarto."], "sans changer\n\nParade de quarte.\n\nde ligne")
+    assert Q.caption_in_text(["TAVOLA VI.\nN. 1\nN. 2"],
+                             "TAVOLA VI.\n\nN.1 Fioretto montato alla Napoletana.\nN.2 Fioretto alla Francese.")
+    assert not Q.caption_in_text(["Planche III. Le salut."], "Le salut se fait en trois temps.\n")
+    assert not Q.caption_in_text(["BRITISH MUSEUM"], "PRÉFACE\n\nLe livre que voici")
+    assert not Q.caption_in_text([], "anything")
+
+def test_tiny_page_box_renders_at_full_model_size():
+    """2026-12-25 (card gen-step1-code-fixes (1)): step 1 rendered every
+    page at 300 dpi, so Marchionni-Errichetti's 69 x 104 pt page boxes gave
+    the OCR a 288 x 434 px picture of a 575 x 870 px scan and it invented
+    text. A page under 1000 px at 300 dpi now renders at the model's full
+    size; every other page keeps 300 dpi exactly."""
+    from types import SimpleNamespace as R
+    try:
+        import _ocr
+    except ImportError:                 # needs the image's libraries
+        return
+    assert _ocr.ocr_zoom(R(width=420.0, height=640.0)) == 300 / 72
+    z = _ocr.ocr_zoom(R(width=69.0, height=104.0))
+    assert round(104 * z) == _ocr.VLM_MAX_DIMENSION
+
+def test_contents_entry_is_not_a_leaked_folio_and_head():
+    """2026-12-25 (card gen-step1-code-fixes (2)): «AVANT-PROPOS. ...... 5»,
+    the first contents line, looks like a leaked running head + page number,
+    so step 1 took it out of the body (the head slot already held «TABLE DES
+    MATIÈRES.») and the line was lost (Robaglia scan 75, Vigeant scan 17). A
+    dot leader marks a contents entry; a real leak still moves."""
+    from _ocr_heads import salvage_leaked_folio_header
+    p = [{"header": "TABLE DES MATIÈRES.", "page_raw": "",
+          "body": "AVANT-PROPOS. ...... 5\n\nPREMIÈRE PARTIE.\nDes exercices du corps ...... 9"}]
+    salvage_leaked_folio_header(p, {"avant-propos"})
+    assert p[0]["body"].startswith("AVANT-PROPOS. ...... 5")
+    q = [{"header": "", "page_raw": "", "body": "246 DES ATTAQUES SUR PRÉPARATIONS.\nLe texte suit."}]
+    salvage_leaked_folio_header(q, {"des attaques sur preparations"})
+    assert q[0]["header"] == "DES ATTAQUES SUR PRÉPARATIONS" and q[0]["page_raw"] == "246"
+    assert q[0]["body"] == "Le texte suit."
+
+def test_gallica_logo_and_library_stamp_are_no_running_head():
+    """2026-12-25 (card gen-step1-code-fixes (3)): the "Gallica" logo on
+    Gallica's cover / conditions pages and an English library stamp ("THE
+    LIBRARY", "BOSTON PUBLIC LIBRARY") were read as running heads and set
+    right page by page with [pages.N] header = "" in about 12 books. A
+    publisher's series title («BIBLIOTHÈQUE DU SPORT») is left alone."""
+    from _ocr_cleanup import drop_scan_apparatus
+    pages = [{"header": h, "body": "Some real text of the page that goes on for a while."}
+             for h in ("Gallica", "THE LIBRARY", "BOSTON PUBLIC LIBRARY", "BIBLIOTHÈQUE DU SPORT", "DE L'ESCRIME")]
+    drop_scan_apparatus(pages)
+    assert [p["header"] for p in pages] == ["", "", "", "BIBLIOTHÈQUE DU SPORT", "DE L'ESCRIME"]
+
 if __name__ == "__main__":
     sys.exit(_run_plain())
