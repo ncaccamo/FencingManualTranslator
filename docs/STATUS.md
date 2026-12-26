@@ -22,8 +22,10 @@ the operator's business and is not tracked here.)
   capitals is in capitals; a kept term takes the book's case page-wide and,
   in headings and contents lines, line by line; a word printed alike in
   both languages is raised to the book's capital («Quarte» in Danet and
-  Saint-Martin); a short line in Title Case stays Title Case. Plain words
-  are only ever raised (`pipeline/_tx_case.py`, `docs/model-quirks.md`).
+  Saint-Martin); a short line in Title Case stays Title Case; a heading
+  the book sets in sentence case is in sentence case (2026-12-26, the only
+  rule that lowers plain words). See `pipeline/_tx_case.py` and
+  `docs/model-quirks.md`.
   Figure labels keep the parentheses the book prints («(Fig. 30)»).
 - **Early reading guide (2026-11-22):** a book printed before 1800 gets
   `pipeline/early_reading_fr.toml` with its page: notes on constructions

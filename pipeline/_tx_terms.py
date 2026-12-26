@@ -10,7 +10,7 @@ import re
 
 import _glossary_table
 
-from _tx_case import match_word_case, caps_kept_terms, source_caps_lines, source_case_kept_terms
+from _tx_case import match_word_case, caps_kept_terms, source_caps_lines, source_case_kept_terms, source_sentence_lines
 from _tx_common import _LANG_REF
 from _glossary_fr import (
     _ALWAYS_TRANSLATE, _FOOTNOTED_FR, _FOOTNOTED_NOT_BEFORE, _FOOTNOTE_REF_FR, _KEEP_TERMS_FR,
@@ -406,6 +406,7 @@ def fix_known_garbles(text: str, src: str = "") -> str:
         text = re.sub(r"(?m)^(\s*[IVX]+\.?\s+)(TIME|Time)\b",
                       lambda m: m.group(1) + ("TEMPO" if m.group(2).isupper() else "Tempo"), text)
     text = source_caps_lines(source_case_kept_terms(text, src), src)
+    text = source_sentence_lines(text, src)
     return caps_kept_terms(text, src)
 
 

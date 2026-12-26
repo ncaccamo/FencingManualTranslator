@@ -4615,6 +4615,45 @@ def test_capitals_line_stays_in_capitals():
     assert f("[Empty page]", "TAV. III") == "[Empty page]"
 
 
+def test_sentence_case_heading_stays_in_sentence_case():
+    # owner card gen-heading-case, 2026-12-26: a heading the book sets in
+    # sentence case is not capitals in the English (Saint-Martin «Du
+    # battement d'épée.», Gomard pdf 166 «Du dégagement.», Masiello 1887
+    # pdf 62 «La cavalleria.»; scans checked)
+    from _rules import TX
+    f = TX["source_sentence_lines"]
+    assert f("OF THE DISENGAGEMENT.\n\nThe disengagement is the action.",
+             "Du dégagement.\n\nLe dégagement est l'action.") == \
+        "Of the disengagement.\n\nThe disengagement is the action."
+    assert f("CHIVALRY\n\nThe new events.", "La cavalleria.\n\nI nuovi avvenimenti.") == \
+        "Chivalry\n\nThe new events."
+    # a word the page's English capitalises mid-sentence keeps its capital;
+    # a kept term keeps its tags (Saint-Martin scan 143, Masiello 1902 § 28)
+    assert f("OF THE BEATS IN TIERCE TO THRUST SECONDE.\n\nThe beats are made in Tierce, and in Seconde.",
+             "Des battemens de Tierce pour tirer Seconde.\n\nLes battemens se font de Tierce et de Seconde.") == \
+        "Of the beats in Tierce to thrust Seconde.\n\nThe beats are made in Tierce, and in Seconde."
+    assert f("§ 28. — OF THE <i>CAVAZIONI</i>.\n\nOne makes them.", "§ 28. — Delle cavazioni.\n\nSi eseguiscono.") == \
+        "§ 28. — Of the <i>cavazioni</i>.\n\nOne makes them."
+    # a roman numeral stays (Danet scan 344)
+    assert f("V. OF THE NINE THRUSTS OF THE ARMS,\n\nText.", "V. Des neuf bottes des armes,\n\nTexte.") == \
+        "V. Of the nine thrusts of the arms,\n\nText."
+    assert f("N. 78. — OF THE INVITATIONS.\n\nText.", "N. 78. — Degli inviti.\n\nTesto.") == \
+        "N. 78. — Of the invitations.\n\nText."           # Bruno pdf 106
+    # the page's signature gives no mid-sentence capitals (Masiello 1902
+    # scan 74: "§ 31. — Of The straight feint." from "MASIELLO, <i>The Fencing…")
+    assert f("§ 31. — OF THE STRAIGHT FEINT.\n\nThe feint.\n\nMASIELLO, <i>The Fencing of the Foil</i>.",
+             "§ 31. — Della finta dritta.\n\nLa finta.\n\nMASIELLO, La scherma di fioretto.") == \
+        "§ 31. — Of the straight feint.\n\nThe feint.\n\nMASIELLO, <i>The Fencing of the Foil</i>."
+    # not touched: a Title Case line (Barbasetti «Parte Prima.»: _heading_title_case's),
+    # a book's signature line (Masiello «MASIELLO, La scherma di sciabola.»),
+    # a line the book prints in capitals, paragraphs that don't pair one for one
+    assert f("FIRST PART.\n\nText.", "Parte Prima.\n\nTesto.") == "FIRST PART.\n\nText."
+    assert f("MASIELLO, THE SABER FENCING.\n\nText.", "Masiello, La scherma di sciabola.\n\nTesto.") == \
+        "MASIELLO, THE SABER FENCING.\n\nText."
+    assert f("FIRST PART.\n\nText.", "PREMIÈRE PARTIE.\n\nTexte.") == "FIRST PART.\n\nText."
+    assert f("OF THE DISENGAGEMENT.", "Du dégagement.\n\nLe dégagement.") == "OF THE DISENGAGEMENT."
+
+
 def test_paragraph_style_layout():
     # reviewer, 2026-10-18: one paragraph style per book. The OCR marks
     # paragraphs at random (Kirchhoffer pdf 13); structure keeps its own lines.

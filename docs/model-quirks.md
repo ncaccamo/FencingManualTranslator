@@ -1362,6 +1362,22 @@ Regression tests: `test_always_translate` (LISTE case added),
   Plain words are only ever raised (English «Provençal», «Rue» stay);
   an elided «All'» and false friends (`_FALSE_FRIENDS`: Italian «Come»,
   «Sole») don't count.
+* **A heading the book sets in sentence case came back in capitals**
+  (Saint-Martin «Du battement d'épée.» → "OF THE BEAT OF THE BLADE.",
+  Gomard «Du dégagement.», Masiello 1887 «La cavalleria.» → "CHIVALRY";
+  about 200 lines in 27 books, owner card 2026-12-26).
+  `source_sentence_lines()`, the mirror of `source_caps_lines()` and with
+  its line pairing, sets such a line in sentence case. It is the one place
+  plain words are lowered. A word keeps its capital where the book's line
+  capitalises the same word, where the page's other English capitalises it
+  mid-sentence (Tierce, Seconde), or where it is "I", a roman numeral or an
+  initial. Left alone: a line in Title Case, a signature («MASIELLO, La
+  scherma…», which also gives no mid-sentence capitals), a line numbered
+  on one side only, and a contents line with dot leaders (OCR often loses
+  a contents page's small capitals: Grisier). The rule cannot carry a
+  capital across a translated word («Scherma» → "fencing"), so a page that
+  needs one gets a [[fix]]. Test:
+  `test_sentence_case_heading_stays_in_sentence_case`.
 
 ### 2.6 Literary prose defeats the translation model
 

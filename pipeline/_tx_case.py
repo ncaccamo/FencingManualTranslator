@@ -401,6 +401,79 @@ def source_caps_lines(text: str, src: str = "") -> str:
     return "\n".join(lines)
 
 
+def source_sentence_lines(text: str, src: str = "") -> str:
+    """A short heading the book sets in sentence case is in sentence case in
+    the English (owner card gen-heading-case, 2026-12-26). The model sets
+    them in capitals: Saint-Martin «Du battement d'épée.» -> "OF THE BEAT OF
+    THE BLADE.", Gomard «Du dégagement.» -> "OF THE DISENGAGEMENT.", Masiello
+    1887 «La cavalleria.» -> "CHIVALRY". The mirror of source_caps_lines,
+    with its pairing: only when the English has the book's paragraphs one
+    for one and the lines are of a like length. Case only, never words: the
+    line goes to lower case with a capital first letter; a word keeps its
+    capital where the page's other English capitalises it mid-sentence
+    (Quarte, Adversary), where the book's line capitalises it (a name), or
+    where it is a roman numeral or "I"."""
+    if not src:
+        return text
+    lines = text.split("\n")
+    body_end = next((n for n, l in enumerate(lines) if l.strip() == FN_HEADER), len(lines))
+    en_paras = [n for n in range(body_end) if lines[n].strip()]
+    src_paras = [l for l in re.sub(r"<[^>]+>", "", src).split("\n")
+                 if l.strip() and not re.match(r"\s*\(\d+\)", l)]
+    if len(en_paras) != len(src_paras):
+        return text
+    word = re.compile(r"[^\W\d_][\w'’-]*")
+    plain = lambda l: _MARKUP.sub("", l)
+    caps_rows = set()
+    for n, s_line in zip(en_paras, src_paras):
+        letters = [c for c in s_line if c.isalpha()]
+        sw, ew = len(s_line.split()), len(plain(lines[n]).split())
+        if (not letters or not letters[0].isupper() or sum(c.isupper() for c in letters) > 0.4 * len(letters)
+                or sw > 15 or ew > 2 * sw + 3 or not _mostly_caps(lines[n])
+                or "<fn>" in lines[n] or re.fullmatch(r"\s*\[[^\]]*\]\s*", lines[n])
+                or re.search(r"(?:\s?\.){3,}|…", s_line)):    # a contents line (". . . . 58" too)
+            continue
+        if re.match(r"\s*[^\W\d_][\w'’ -]{0,20},\s", s_line) and re.match(r"\s*[A-ZÀ-Þ]{2,}", plain(lines[n])):
+            continue                     # a signature line «MASIELLO, La scherma di sciabola.», «DE SCALZI, Scherma.»
+        num = r"\s*(?:§\s*)?(?:[IVXLC]+|\d+)\s*[.°º)]"
+        if bool(re.match(num, s_line)) != bool(re.match(num, plain(lines[n]))):
+            continue                     # numbered on one side only: not the same line («Prima volta» / "I. TIME")
+        cw = [w for w in word.findall(s_line)[1:] if len(w) >= 3 and w.lower() not in _TITLE_LOWER]
+        if not cw or all(w[:1].isupper() for w in cw):
+            continue                     # Title Case («Parte Prima.»): _heading_title_case's
+        caps_rows.add(n)
+    if not caps_rows:
+        return text
+    # words the page's other English capitalises after a sentence's first word
+    mid_caps = set()
+    for n in range(body_end):
+        if n in caps_rows or _mostly_caps(lines[n], 0.5) \
+                or re.match(r"\s*[A-ZÀ-Þ]{2,}[\w'’ -]{0,20},\s", plain(lines[n])):
+            continue                     # a signature "MASIELLO, <i>The Fencing of the Foil</i>" is a title's case
+        for m in re.finditer(r"(?<=[a-zà-ÿ,;] )([A-ZÀ-Þ][a-zà-ÿ][\w'’-]*)", plain(lines[n])):
+            if m.group(1).lower() not in _TITLE_LOWER:
+                mid_caps.add(m.group(1).lower())
+    src_of = dict(zip(en_paras, src_paras))
+    for n in sorted(caps_rows):
+        s_caps = {_fold(w).lower() for w in word.findall(src_of[n])[1:] if w[:1].isupper()}
+
+        def recase(m):
+            w = m.group(0)
+            if w == "I" or re.fullmatch(r"[IVXLC]+", w) and len(w) > 1 \
+                    or len(w) == 1 and m.string[m.end():m.end() + 1] == ".":
+                return w                 # "I", a roman numeral, an initial ("V. Of the nine thrusts", "N. 78.")
+            low = w.lower()
+            if low in mid_caps or _fold(low) in s_caps:
+                return low[:1].upper() + low[1:]
+            return low
+        out = "".join(p if _MARKUP.fullmatch(p) else word.sub(recase, p)
+                      for p in _MARKUP.split(lines[n]))
+        out = re.sub(r"^((?:[^\w<]|<[^>]+>|\d+[°º.]?|[IVXLC]+\.|[A-Z]\.)*)([a-zà-ÿ])",
+                     lambda m: m.group(1) + m.group(2).upper(), out, count=1)   # after "§ 26. — ", "77. ", "2° "
+        lines[n] = out
+    return "\n".join(lines)
+
+
 _TITLE_STOPWORDS = {
     "a", "an", "the", "and", "or", "nor", "but", "of", "to", "in", "on", "at",
     "by", "for", "with", "from", "as", "per", "via",
