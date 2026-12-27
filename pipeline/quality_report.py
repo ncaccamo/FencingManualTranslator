@@ -895,7 +895,9 @@ def page_turn_splits(tr: list) -> list:
         if a.rsplit("\n", 1)[-1].startswith("\x06"):
             continue
         j = i + 1 if eng[i + 1] or i + 2 >= len(eng) else i + 2
-        if re.match(r"[a-z]", eng[j] or ""):
+        # a ditto line of a table opening the page («id. and the seconde,»):
+        # step 1 keeps it there on purpose (join_split_sentences)
+        if re.match(r"[a-z]", eng[j] or "") and not re.match(r"(?:id\.|idem\b)", eng[j]):
             out.append((i, a, eng[j]))
     return out
 

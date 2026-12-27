@@ -3227,6 +3227,11 @@ def test_split_check_skips_flush_right_spread_titles():
     assert Q.page_turn_splits(spread) == []
     prose = ["\nwould have the form of a wave 18 mm long\n", "\nand descends from the brain\n"]
     assert [i for i, _, _ in Q.page_turn_splits(prose)] == [0]
+    # Lafaugère's tables of feints (2026-12-27): a page opening on a ditto
+    # line is kept there by step 1, not a split
+    ditto = ["\nThe same three feints and the disengagement,\nidem and the cut-over,\n",
+             "\nid. and the seconde,\nid. and the turn,\n"]
+    assert Q.page_turn_splits(ditto) == []
 
 
 def test_fix_status_flags_fixes_that_refire_every_run():
