@@ -148,6 +148,10 @@ the operator's business and is not tracked here.)
    column is skipped there (Bruno's synoptic tables); a row of a lesson
    table the OCR set as one line joined by "|" (Masiello 1887 § 55: an
    `[[ocr_fix]]` splits it, and the table is then rebuilt from the scan).
+   Also open (two examples, 2026-12-26): step 1 records one picture twice
+   in `figures.json` (André scan 26, Vauresmont scan 115: the second copy
+   differs only by a capital or the final stop), so the English-only PDF
+   prints the caption under the picture twice, plus once as a text line.
    Each is a book data fix today (`[[fix]]`, `[[ocr_fix]]`,
    `[pages.N] caption`, `.pictures`) until a second book shows the same
    failure (`.pictures add:` for a picture the detector missed or boxed
