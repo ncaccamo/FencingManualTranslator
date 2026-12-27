@@ -219,6 +219,12 @@ def join_split_sentences(parsed: list, moved: frozenset = frozenset()) -> int:
         if not re.match(r"[a-z\u00e0-\u00ff]", rest) and not (honorific and re.match(r"[A-Z\u00c0-\u00de]", rest)) \
                 and not _capital_runs_on(main, rest):
             continue
+        # a ditto line of a table running on («idem et le coupé,» | «id. et
+        # la seconde,»): its «id.» is no sentence's end. Lafaugère's tables of
+        # feints, 17 page breaks (2026-12-27): the «id.» opening each page was
+        # moved back onto the page before, leaving «et la seconde,» on its own
+        if re.match(r"(?:id\.|idem\b)", rest):
+            continue
         # the sentence's start on page i: after the last sentence end or paragraph break
         cut = max([m.end() for m in re.finditer(r"[.!?\u2026][\u00bb\u201d\")\]]*\s+|\n\s*\n", main)
                    if _not_after_title(main, m)] or [0])

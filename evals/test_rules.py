@@ -3346,6 +3346,17 @@ def test_join_split_sentences_leaves_complete_pages_contents_and_capitals():
         assert join_split_sentences(pages) == 0 and pages == [{"body": a}, {"body": b}], (a, b)
 
 
+def test_join_split_sentences_leaves_ditto_table_lines():
+    # Lafaugère pp. 211/212 (2026-12-27): a table of «id.» lines runs across
+    # the page break; the «id.» opening p. 212 is no sentence's end and stays
+    for a, b in (("Les trois mêmes feintes et le dégagement,\nidem et le coupé,",
+                  "id. et la seconde,\nid. et le tour,\nid. et le liement."),
+                 ("Les trois mêmes feintes et le dégagement,",
+                  "idem        et le coupé,\nid. et la seconde,")):
+        pages = [{"body": a}, {"body": b}]
+        assert join_split_sentences(pages) == 0 and pages == [{"body": a}, {"body": b}], (a, b)
+
+
 def test_folio_witness_only_confirms_never_hides():
     # strip-read test pages (2026-10-01): Vauresmont 117 unread by the OCR,
     # La Boëssière xiij/xvj misread; a gathering mark "13", "NONE" on a
