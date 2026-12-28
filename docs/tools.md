@@ -118,8 +118,14 @@ modules share (the footnote separator, the source-language names).
 that apply to a page.
 `_glossary_table.py` reads the term tables (`glossary_fr.toml`,
 `glossary_it.toml`: every term rule of the prompt as one entry, with the
-source forms that put it on a page) and builds the page prompt step 2
-sends when the whole prompt would not fit the model's window, the checks
+source forms that put it on a page) and builds the page prompt (the
+prompt with only the page's term entries), the checks
 step 2 runs after a page is translated, and the kept / footnoted lists
 the code corrections work from (`_glossary_fr.py`, `_glossary_it.py` read
 them from it).
+`_prompt_blocks.py` cuts the page prompt down to the targeted prompt step 2
+sends (the default; `TRANSLATION_PROMPT=whole` turns it off): the general
+rules of `prompt_blocks.toml` (each a span of the prompt and a pattern on
+the source text) go only to pages whose text matches. A block whose words
+are no longer found in the prompt is sent, never dropped, and a test fails
+until the table is mended.

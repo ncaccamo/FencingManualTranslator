@@ -40,6 +40,7 @@ from _tx_structure import (
     restore_table_markers,
 )
 import _glossary_table
+import _prompt_blocks
 import _reading
 import _tx_terms
 from _tx_terms import (
@@ -177,6 +178,13 @@ CONTEXT_TOKENS = int(os.environ.get("TRANSLATION_CONTEXT_TOKENS", "8192"))
 # character of its source (95th percentile 0.31). With these the rule named
 # all 34 pages the whole prompt could not finish and 1 of 61 it could.
 _PROMPT_TOKENS_PER_CHAR, _REPLY_TOKENS_PER_CHAR = 0.29, 0.30
+# Every page gets the targeted prompt (default since 2026-12-28): the page
+# prompt, less the general rules tied to words or a layout the page does not
+# have (prompt_blocks.toml, _prompt_blocks.py). Against the whole prompt on
+# 97 reviewed pages: same quality, 40% fewer prompt tokens, room left for
+# new rules (docs/evaluation-and-tuning.md). TRANSLATION_PROMPT=whole goes
+# back to the whole prompt where it fits, else the page prompt, as above.
+TARGETED_PROMPT = os.environ.get("TRANSLATION_PROMPT", "targeted").strip().lower() != "whole"
 _TERM_TABLES = {}
 BOOK_TERMS = {}     # the book's own [terms] (overrides file), set by prompt_for_book()
 BOOK_CHECKS = []    # the book's [[term_check]] entries, set by prompt_for_book()
@@ -335,10 +343,18 @@ def prompt_for(text: str) -> str:
     own term entries. A book's [terms] can push the whole prompt past the
     window (Girard 1740, 49 terms: 9,093 tokens of 8,192, 2026-11-22): every
     caption was refused by the server and kept in French."""
+    if TARGETED_PROMPT:
+        return with_page_terms(targeted_prompt(text), text)
     whole = with_page_terms(PROMPT_TEMPLATE, text)
     if prompt_fits(whole, text):
         return whole
     return with_page_terms(page_prompt(text) or PROMPT_TEMPLATE, text)
+
+
+def targeted_prompt(text: str) -> str:
+    """The page prompt without the general rules this text does not need
+    (the default; TRANSLATION_PROMPT=whole turns it off)."""
+    return _prompt_blocks.cut(page_prompt(text) or PROMPT_TEMPLATE, BOOK_LANG, text)
 
 
 def page_prompt(text: str):
@@ -1782,10 +1798,14 @@ def translate_page(page_text: str, i: int, n: int, st: dict) -> str:
     # the whole prompt where it fits the window with this page, else the page prompt
     # (with only the book's [terms] that are on the page)
     whole = with_page_terms(PROMPT_TEMPLATE, clean_text)
-    page_mode = not prompt_fits(whole + reading, clean_text)
-    template = with_page_terms(page_prompt(clean_text) or PROMPT_TEMPLATE, clean_text) if page_mode else whole
+    page_mode = TARGETED_PROMPT or not prompt_fits(whole + reading, clean_text)
+    if TARGETED_PROMPT:
+        template = with_page_terms(targeted_prompt(clean_text), clean_text)
+    else:
+        template = with_page_terms(page_prompt(clean_text) or PROMPT_TEMPLATE, clean_text) if page_mode else whole
     for attempt in range(3):
-        print(f"  Page {i}/{n} (try {attempt + 1}{', page prompt' if page_mode else ''})",
+        print(f"  Page {i}/{n} (try {attempt + 1}"
+              f"{', targeted prompt' if TARGETED_PROMPT else ', page prompt' if page_mode else ''})",
               end="", flush=True)
 
         # After a first failure, raise the temperature and add a

@@ -677,6 +677,54 @@ source = ["avversario", "nemico"]
 line = '''avversario, nemico → opponent'''
 
 [[term]]
+id = "bravo"
+kind = "translate"
+source = ["bravo", "bravi", "brava", "brave"]
+line = '''bravo, of ability ("bravo schermitore", "bravi tiratori") → good ("good fencer"; più bravi → the best; never "brave", never "skilled")'''
+
+[[term]]
+id = "spadaccino"
+kind = "translate"
+source = ["spadaccin*"]
+line = '''spadaccino → swordsman'''
+
+[[term]]
+id = "duellante"
+kind = "translate"
+source = ["duellant*", "duellator*"]
+line = '''duellante, duellatore → duelist'''
+
+[[term]]
+id = "dilettante"
+kind = "translate"
+source = ["dilettant*"]
+line = '''dilettante → amateur'''
+
+[[term]]
+id = "attaccabrighe"
+kind = "translate"
+source = ["attaccabrighe", "accattabrighe"]
+line = '''attaccabrighe, accattabrighe → quarrel-picker'''
+
+[[term]]
+id = "ferragliare"
+kind = "translate"
+source = ["ferragli*", "ferralli*"]
+line = '''ferragliare → clash blades'''
+
+[[term]]
+id = "smargiasso"
+kind = "translate"
+source = ["smargiass*"]
+line = '''smargiasso → braggart'''
+
+[[term]]
+id = "bravaccio"
+kind = "translate"
+source = ["bravacci*"]
+line = '''bravaccio → swaggerer'''
+
+[[term]]
 id = "spada"
 kind = "translate"
 source = ["spada"]

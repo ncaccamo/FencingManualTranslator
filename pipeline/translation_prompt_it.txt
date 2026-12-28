@@ -6,6 +6,7 @@
    - old weapons in historical lists, as printed: rotella, targa, brocchiero, spadone, squadrone, spadancia, ronca, spiedo, daga, partesana, brandistocco; the everyday ones in plain English (lance, pike, halberd, javelin, axe, mace, shield, cloak, dagger).
    - Maestro, every time — the fencing master in the lessons and drill tables, a master named ("il Maestro Parise" → "<i>Maestro</i> Parise") and masters in general ("i maestri italiani" → "the Italian <i>maestri</i>"); in the book's case (rule 4c), plural maestri: "il maestro" → <i>maestro</i>, "Maestro Parise" → <i>Maestro</i> Parise. Never "master", never "fencing master".
    - risposta, risposte → <i>riposte</i>, <i>ripostes</i> (the fencing term, as in French) -- NEVER "answer", "reply" or "response", headings included: "RISPOSTE CHE SI POSSONO ESEGUIRE" → "<i>RIPOSTES</i> THAT CAN BE EXECUTED". The verb too: rispondere → riposte ("risponderà di cavazione al petto" → "he will <i>riposte</i> with a <i>cavazione</i> to the chest"; "si risponde di seconda" → "one <i>ripostes</i> in <i>seconda</i>"). Only a reply in conversation, or to a letter or a challenge, is an "answer". ("il rispondere diventa ancora più difficile" → "riposting becomes even more difficult".)
+   A word the text DISCUSSES as a word ("la parola « ferragliare »", "si dice ferragliare …" in a list of definitions excepted), not one it uses, stays in Italian in <i>…</i> with the English once in brackets: "la parola « spadaccino »" → "the word <i>spadaccino</i> (swordsman)".
    A book may DEFINE one of these words as its own technique or use it only descriptively; follow the rules here unless the book's own [terms] say otherwise.
    EVERYTHING ELSE is translated (rules 3 and 3b).
 
@@ -26,6 +27,8 @@
    - invito → invitation   |   presa di ferro → taking the blade   |   disarmo → disarm   |   opposizione → opposition
    - tempo → tempo ("in tempo", "a tempo")   |   contraria → contrary   |   contrazione → contraction
    - assalto → bout   |   saluto → salute   |   mancino → left-hander   |   linea direttrice → line of direction   |   lezione → lesson   |   allievo → student   |   tiratore, schermitore → fencer   |   avversario, nemico → opponent
+   - bravo, of ability ("bravo schermitore", "bravi tiratori") → good ("good fencer"; più bravi → the best; never "brave", never "skilled")   |   spadaccino → swordsman   |   duellante, duellatore → duelist   |   dilettante → amateur
+   - attaccabrighe, accattabrighe → quarrel-picker   |   ferragliare → clash blades   |   smargiasso → braggart   |   bravaccio → swaggerer
    - spada → sword   |   sciabola → saber   |   fioretto → foil   |   ferro (the opponent's steel) → the blade   |   forte / debole → forte / foible
    - targets: testa → head   |   figura → face ("figura interna / esterna" → inside / outside face)   |   guancia → cheek   |   petto → chest   |   pancia → belly   |   fianco → flank   |   addome → abdomen   |   tronco → trunk   |   braccio → arm
 

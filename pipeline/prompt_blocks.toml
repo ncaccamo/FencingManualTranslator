@@ -1,0 +1,202 @@
+# Parts of the translation prompt that a page gets only when it needs them
+# (the targeted prompt, step 2's default; pipeline/_prompt_blocks.py). Read by
+# _prompt_blocks.py; the prompt files themselves are unchanged.
+#
+#   id        a short name, unique in this file
+#   lang      "French", "Italian" or "both" (the prompts share rules 0-1 and 4-10)
+#   start     the block's first characters in the prompt, exactly as written
+#   end       its last characters (the block runs from start to the end of this);
+#             both must occur once in the prompt, after one another
+#   when      a regular expression on the page's source text: the block is sent
+#             where it matches, left out where it does not
+#   why       what the block is for, and why a page without the match does not need it
+#
+# A block whose start or end is not found is SENT (never silently dropped);
+# evals/test_rules.py fails on it so the table is mended when a prompt changes.
+# The rules every page needs (closeness, negation, ne ... que, English only,
+# case, numbers, one page of a longer work, output only, no commentary) are
+# not blocks: they go to every page.
+
+[[block]]
+id = "false-friends"
+lang = "both"
+start = "   - false friends: use the sense"
+end = "assister à → attend;\n"
+when = '''(?i)\b(avvertenz|garanti|enfin\b|actuellement|attualmente|eventualmente|assist)'''
+why = "names its false friends; a page without one of them has nothing to apply it to"
+
+[[block]]
+id = "fr-kept-tac-au-tac"
+lang = "French"
+start = " tac-au-tac (\"du tac au tac\""
+end = "<i>tac-au-tac</i>),"
+when = '''(?i)\btac\b'''
+why = "the tac-au-tac item of the kept list"
+
+[[block]]
+id = "fr-kept-flanconnade"
+lang = "French"
+start = " flanconnade (also spelled"
+end = "write <i>flanconnade</i>),"
+when = '''(?i)flancon'''
+why = "the flanconnade item of the kept list"
+
+[[block]]
+id = "fr-kept-appel"
+lang = "French"
+start = " appel (the stamp of the foot:"
+end = "plural <i>appels</i>),"
+when = '''(?i)\bappels?\b'''
+why = "the appel item of the kept list"
+
+[[block]]
+id = "fr-kept-pointe-d-arret"
+lang = "French"
+start = " pointe d'arrêt (the pointed tip"
+end = "never an action),"
+when = '''(?i)pointes?\s+d['’]arr'''
+why = "the pointe d'arrêt item of the kept list"
+
+[[block]]
+id = "fr-kept-double"
+lang = "French"
+start = " doublé and dédoublé (a double,"
+end = "to the first <i>doublé</i>\"),"
+when = '''(?i)doubl'''
+why = "the doublé / dédoublé item and its long example"
+
+[[block]]
+id = "fr-kept-belle"
+lang = "French"
+start = " belle (the deciding hit"
+end = "called the <i>belle</i>)."
+when = '''(?i)\bbelle\b'''
+why = "the belle item of the kept list"
+
+[[block]]
+id = "fr-parade-de-tierce"
+lang = "French"
+start = "   - \"parade de tierce\" = \"parry of tierce\""
+end = "keep the number.\n"
+when = '''(?i)\bparades?\s+(de|d['’])'''
+why = "parade de <line>; a page without one has nothing to apply it to"
+
+[[block]]
+id = "fr-kept-german"
+lang = "French"
+start = "   - German: Ausfallen"
+end = "Absetzen, Winden\n"
+when = '''(?i)(ausfall|zornhau|versetz|absetz|winden)'''
+why = "German terms; only a page that has one"
+
+[[block]]
+id = "fr-kept-latin"
+lang = "French"
+start = "   - Latin: custodia"
+end = "custodia, puncta\n"
+when = '''(?i)(custodia|puncta)'''
+why = "Latin terms; only a page that has one"
+
+[[block]]
+id = "fr-kept-bretteur"
+lang = "French"
+start = "   - bretteur, spadassin (the quarrel-seeking"
+end = "→ hired sword.\n"
+when = '''(?i)(bretteur|spadassin)'''
+why = "the bretteur / spadassin item of the kept list; only a page that has one"
+
+[[block]]
+id = "fr-kept-verbs"
+lang = "French"
+start = "   A kept noun used as a VERB"
+end = "<i>croisé</i> in octave!\").\n"
+when = '''(?i)(remis|ripost|crois)'''
+why = "remiser / riposter / croiser as verbs"
+
+[[block]]
+id = "it-coupe"
+lang = "Italian"
+start = "   - coupé — the French word"
+end = "English fencing uses too: <i>coupé</i>.\n"
+when = '''(?i)coup[ée]'''
+why = "coupé in an Italian book"
+
+[[block]]
+id = "it-ricasso"
+lang = "Italian"
+start = "   - parts of the weapon: ricasso."
+end = "parts of the weapon: ricasso.\n"
+when = '''(?i)ricass'''
+why = "ricasso"
+
+[[block]]
+id = "it-old-weapons"
+lang = "Italian"
+start = "   - old weapons in historical lists"
+end = "mace, shield, cloak, dagger).\n"
+when = '''(?i)(rotella|targa|brocchier|spadon|squadron|spadanc|ronca|spied|daga|partesan|brandistocc|lanci|picc|alabard|giavellott|scure|mazza|scud|mantell|pugnal)'''
+why = "the historical weapon lists"
+
+[[block]]
+id = "it-risposta"
+lang = "Italian"
+start = "   - risposta, risposte → <i>riposte</i>"
+end = "\"riposting becomes even more difficult\".)\n"
+when = '''(?i)rispo[sn]'''
+why = "risposta / rispondere; a page without the word has nothing to apply it to"
+
+[[block]]
+id = "names-quotes-societies"
+lang = "both"
+start = "4b. Names: never translate the particle"
+end = "\"the Accademia Nazionale in Naples\".\n\n"
+when = '''(\b(M|MM|Mr|Mme|Mlle|S|Sig|Signor)\.|\b(comte|marquis|baron|duc|chevalier|vicomte|prince|conte|marchese|barone|duca|cavaliere|principe)\b|\b(de|du|d['’]|di|da|del|della|de['’]|von|van)\s*[A-ZÀ-Ý]|Acad[ée]mi|Soci[ée]t|[EÉ]cole|Accademi|Scuola|Circolo|Cercle|Club|journal|giornale|«|»|“|”|")'''
+why = "particles of names, quoted words, names of societies: a page without a name, a quotation mark or a society has none"
+
+[[block]]
+id = "layout-drills"
+lang = "both"
+start = "7. PRESERVE LAYOUT."
+end = "Keep blank lines between blocks.\n\n"
+when = '''(?m)(\{|\*\s*\*\s*\*|(^[^\n]{1,45}\n){4,})'''
+why = "drills, braced alternatives, separators: a page of running prose has none"
+
+[[block]]
+id = "glossary-list"
+lang = "both"
+start = "7b. A LIST IN WHICH THE AUTHOR DEFINES TERMS"
+end = "and never a heading.\n\n"
+when = '''(?m)^\s*[A-ZÀ-Ý][\w'’ -]{1,30}(\.\s*[—–-]|;\s*(c['’]est|è|si\s+dice)|\.\s+(C['’]est|Se\s+dit|Dicesi|Si\s+dice|È))'''
+why = "a glossary page, each entry a headword then its definition"
+
+[[block]]
+id = "ornament"
+lang = "both"
+start = "8. Ignore and do not transcribe ornament"
+end = "around a logo).\n\n"
+when = '''(?i)(imprim|typograph|tipograf|librair|librer|[ée]diteur|editore|semeur|labore|devise|motto)'''
+why = "printer's ornaments and mottoes; the OCR rarely lets one through"
+
+[[block]]
+id = "margin-notes"
+lang = "both"
+start = "10. MARGIN NOTES."
+end = "and never add one.\n\n"
+when = '''⟦MARGIN'''
+why = "a page with no margin note"
+
+[[block]]
+id = "fr-example-drills"
+lang = "French"
+start = "Input:\nCherchez l'épée et menacez."
+end = "under.\nBreak ground.\n\n"
+when = '''(?m)(\{|(^[^\n]{1,45}\n){4,})'''
+why = "the two drill examples go with rule 7"
+
+[[block]]
+id = "fr-example-caps-headings"
+lang = "French"
+start = "These manuals use many short ALL-CAPS section headings"
+end = "Output:\nATTACKS AGAINST FEINTS\n\n"
+when = '''(?m)^[^a-zà-ÿ\n]*[A-ZÀ-Ý]{3,}[^a-zà-ÿ\n]*$'''
+why = "the all-capitals heading examples: only a page with a line in capitals"

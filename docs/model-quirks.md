@@ -2051,7 +2051,10 @@ cut down to the term-table entries whose source word is on the page. A
 reply cut off all the same is retried with the page prompt, and a page
 kept from a cut-off reply is recorded (`cut_off.json`). Before adding a
 line to a prompt file, add its entry to `glossary_*.toml` (the tests hold
-the two together).
+the two together). Since 2026-12-28 every page gets the targeted prompt
+(the page prompt less the general rules of `prompt_blocks.toml` the page
+does not need); a new general rule tied to certain words gets a block
+there, so it costs room only on pages that have them.
 
 The same change added a check after translation for a few term rules
 (`check = "retry"` in the tables, `_translate.term_findings()`): a prompt

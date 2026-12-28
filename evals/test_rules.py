@@ -6112,10 +6112,19 @@ def test_a_page_too_long_for_the_whole_prompt_gets_the_page_prompt():
     reply cut off under the whole prompt is retried with the page prompt.
     (2026-12-25: the short page went from 12 sentences to 5 when the French
     prompt grew past the point where ~610 characters still fit.)"""
+    # (2026-12-28: step 2 sends the targeted prompt by default; this is the
+    # TRANSLATION_PROMPT=whole path. The whole French prompt no longer fits
+    # any page, so three layout blocks are taken out to test the rule.)
     import _translate as T
-    keep = (T.translate_with_llama, T.LAST_CUT, T.PROMPT_TEMPLATE, T.BOOK_LANG)
-    T.BOOK_LANG = "French"
-    T.PROMPT_TEMPLATE = T.prompt_for_language("French") + "\n\nBOOK-SPECIFIC TERMS -- for this book these override the lists above:\n   - flèche → <i>flèche</i>"
+    import _prompt_blocks as PB
+    keep = (T.translate_with_llama, T.LAST_CUT, T.PROMPT_TEMPLATE, T.BOOK_LANG, T.TARGETED_PROMPT)
+    T.BOOK_LANG, T.TARGETED_PROMPT = "French", False
+    whole = T.prompt_for_language("French")
+    for b in PB.load():
+        if b["id"] in ("glossary-list", "fr-example-caps-headings", "layout-drills"):
+            a, z = PB.span(whole, b)
+            whole = whole[:a] + whole[z:]
+    T.PROMPT_TEMPLATE = whole + "\n\nBOOK-SPECIFIC TERMS -- for this book these override the lists above:\n   - flèche → <i>flèche</i>"
     sent = []
     st = lambda: {"fn_seen": set(), "footnoted_seen": set(), "fn_state": {}}
     sentence = "Le tireur fait un battement et son adversaire pare."
@@ -6146,7 +6155,7 @@ def test_a_page_too_long_for_the_whole_prompt_gets_the_page_prompt():
         assert not T.translate_page(page(5), 12, 20, s).startswith("[") and s["page_cut"] is False
         assert len(sent) == 2 and "TERMS ON THIS PAGE" not in sent[0] and "TERMS ON THIS PAGE" in sent[1]
     finally:
-        T.translate_with_llama, T.LAST_CUT, T.PROMPT_TEMPLATE, T.BOOK_LANG = keep
+        T.translate_with_llama, T.LAST_CUT, T.PROMPT_TEMPLATE, T.BOOK_LANG, T.TARGETED_PROMPT = keep
 
 
 def test_a_checked_term_rule_is_asked_again_once():
@@ -6855,16 +6864,19 @@ def test_text_sent_alone_gets_a_prompt_that_fits():
     # captions (and running heads, tables, stray headings) always sent the
     # whole prompt, the server refused every one, and 74 captions stayed in
     # French. prompt_for() picks the page prompt for them too.
+    # (2026-12-28: the TRANSLATION_PROMPT=whole path; tested on the Italian
+    # prompt, as the whole French prompt no longer fits the window.)
     from _rules import TX
-    keep = TX["PROMPT_TEMPLATE"]
+    keep = (TX["PROMPT_TEMPLATE"], TX["TARGETED_PROMPT"], TX["BOOK_LANG"])
     try:
-        TX["PROMPT_TEMPLATE"] = TX["prompt_for_language"]("French")
-        assert TX["prompt_for"]("Coup de tierce haute.") is TX["PROMPT_TEMPLATE"]   # fits: whole prompt
+        TX["TARGETED_PROMPT"], TX["BOOK_LANG"] = False, "Italian"
+        TX["PROMPT_TEMPLATE"] = TX["prompt_for_language"]("Italian")
+        assert TX["prompt_for"]("Colpo di terza alta.") is TX["PROMPT_TEMPLATE"]   # fits: whole prompt
         TX["PROMPT_TEMPLATE"] = TX["PROMPT_TEMPLATE"] + "\n- padding term → padding" * 1500
-        short = TX["prompt_for"]("Coup de tierce haute.")
+        short = TX["prompt_for"]("Colpo di terza alta.")
         assert short is not TX["PROMPT_TEMPLATE"] and len(short) < len(TX["PROMPT_TEMPLATE"])
     finally:
-        TX["PROMPT_TEMPLATE"] = keep
+        TX["PROMPT_TEMPLATE"], TX["TARGETED_PROMPT"], TX["BOOK_LANG"] = keep
 
 
 def test_book_terms_sent_only_on_pages_that_have_them():
@@ -7222,6 +7234,58 @@ def test_kept_term_plural_in_i_of_a_word_in_io():
     assert "sforzo" in Q.kept_term_stems("sforzi")
     assert "croisé" in Q.kept_term_stems("croisés")
     assert "appuntata" in Q.kept_term_stems("appuntate")
+
+def test_prompt_blocks_are_found_in_their_prompts():
+    """2026-12-28 (targeted prompt): each block of prompt_blocks.toml is
+    found once in every prompt it is for. A block not found is sent (never
+    dropped), so a prompt edit that moves its words must mend the table."""
+    import _prompt_blocks as PB
+    import _translate as T
+    prompts = {l: T.prompt_for_language(l) for l in ("French", "Italian")}
+    for b in PB.load():
+        for lang in prompts:
+            if PB.applies(b, lang):
+                assert PB.span(prompts[lang], b), f"{b['id']} not found in the {lang} prompt"
+
+def test_targeted_prompt_sends_only_the_rules_a_page_needs():
+    """2026-12-28: the targeted prompt leaves out the rules tied to words or
+    a layout the page does not have, keeps the ones it has, and always
+    keeps the rules every page needs (negation, case, one page of a longer
+    work, output only)."""
+    import _prompt_blocks as PB
+    import _translate as T
+    p = T.prompt_for_language("French")
+    prose = "Le tireur fait un battement et son adversaire pare. " * 6
+    cut = PB.cut(p, "French", prose)
+    for rule in ("7. PRESERVE LAYOUT", "7b. A LIST IN WHICH", "10. MARGIN NOTES", "German: Ausfallen",
+                 "Cherchez l'épée", "These manuals use many short ALL-CAPS", "4b. Names"):
+        assert rule not in cut, rule
+    for rule in ("ne … que / non … che", "expletive ne", "4c. LETTER CASE", "5b. This is ONE PAGE",
+                 "6. Output ONLY", "9. NO translator commentary", "EVERYTHING ELSE is translated",
+                 "riposte, remise, reprise"):
+        assert rule in cut, rule
+    assert "sentiment du fer, moulinet (plural" in cut                # list items cut cleanly
+    drill = "Engagez.\nDoublez { dessus\n         dedans\n         dessous.\nRompez.\n"
+    assert "7. PRESERVE LAYOUT" in PB.cut(p, "French", drill)
+    assert "Cherchez l'épée" in PB.cut(p, "French", drill)
+    assert "10. MARGIN NOTES" in PB.cut(p, "French", prose + "\n⟦MARGIN: Note.⟧")
+    assert "doublé and dédoublé" in PB.cut(p, "French", prose + " Il double.")
+    assert "4b. Names" in PB.cut(p, "French", "M. de La Forge pare.")
+    assert "bretteur, spadassin" not in cut
+    assert "bretteur, spadassin" in PB.cut(p, "French", prose + " Un bretteur.")
+    it = T.prompt_for_language("Italian")
+    cut_it = PB.cut(it, "Italian", "Il tiratore para di terza e tira la botta. " * 6)
+    assert "risposta, risposte" not in cut_it and "Maestro, every time" in cut_it
+    assert "risposta, risposte" in PB.cut(it, "Italian", "Parata e risposta.")
+
+def test_step_2_sends_the_targeted_prompt_unless_whole_is_asked():
+    """2026-12-28: the targeted prompt is step 2's default (same quality as
+    the whole prompt on 97 reviewed pages, room for new rules);
+    TRANSLATION_PROMPT=whole goes back to the whole prompt where it fits."""
+    import _translate as T
+    import os
+    if os.environ.get("TRANSLATION_PROMPT", "targeted").lower() != "whole":
+        assert T.TARGETED_PROMPT is True
 
 if __name__ == "__main__":
     sys.exit(_run_plain())

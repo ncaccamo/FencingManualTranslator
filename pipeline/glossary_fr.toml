@@ -160,6 +160,18 @@ source = ["belle"]
 english = ["belle"]
 
 [[term]]
+id = "bretteur-kept"
+kind = "keep"
+source = ["bretteur*"]
+english = ["bretteur"]
+
+[[term]]
+id = "spadassin-kept"
+kind = "keep"
+source = ["spadassin*"]
+english = ["spadassin"]
+
+[[term]]
 id = "epee-kept"
 kind = "keep"
 source = ["épée"]
@@ -1138,6 +1150,71 @@ group = "ordinary"
 source = ["arme blanche", "armes blanches"]
 never = ["white weapon"]
 line = '''arme blanche, armes blanches → by context: edged weapon(s), bladed weapon(s), or "cold steel" in a set phrase ("charger à l'arme blanche" → charge with cold steel); never "white weapon"'''
+
+[[term]]
+id = "bravache"
+kind = "translate"
+group = "ordinary"
+source = ["bravache*"]
+never = ["braggart"]
+line = '''bravache (a show-off who acts the brave and picks fights) → swaggerer (never "braggart")'''
+
+[[term]]
+id = "fanfaron"
+kind = "translate"
+group = "ordinary"
+source = ["fanfaron*"]
+line = '''fanfaron → braggart (the adjective → boastful), fanfaronnade → bragging'''
+
+[[term]]
+id = "capitan"
+kind = "translate"
+group = "ordinary"
+source = ["capitan", "capitans"]
+never = ["captain"]
+line = '''capitan (the braggart soldier of comedy) → braggart soldier (never "captain")'''
+
+[[term]]
+id = "querelleur"
+kind = "translate"
+group = "ordinary"
+source = ["querelleur*"]
+line = '''querelleur (noun) → quarreler'''
+
+[[term]]
+id = "brouillon"
+kind = "translate"
+group = "ordinary"
+source = ["brouillon*"]
+line = '''brouillon → troublemaker'''
+
+[[term]]
+id = "provocateur"
+kind = "translate"
+group = "ordinary"
+source = ["provocateur*"]
+line = '''provocateur (in a quarrel or duel) → provoker'''
+
+[[term]]
+id = "batteur-de-fer"
+kind = "translate"
+group = "ordinary"
+source = ["batteur de fer", "batteurs de fer"]
+line = '''batteur de fer → blade-beater'''
+
+[[term]]
+id = "homme-d-epee"
+kind = "translate"
+group = "ordinary"
+source = ["homme d'épée", "hommes d'épée"]
+line = '''homme d'épée (the sword-bearing estate) → man of the sword'''
+
+[[term]]
+id = "duelliste"
+kind = "translate"
+group = "ordinary"
+source = ["duelliste*"]
+line = '''duelliste → duelist'''
 
 [[term]]
 id = "divers"

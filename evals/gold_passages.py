@@ -87,7 +87,8 @@ def run(label):
     res = json.load(open(res_p, encoding="utf-8")) if os.path.exists(res_p) else {
         "label": label, "model": os.environ.get("TRANSLATION_MODEL_NAME", ""),
         "deterministic": os.environ.get("EVAL_DETERMINISTIC", ""), "prompt_variant": variant,
-        "page_prompt": os.environ.get("PAGE_PROMPT", ""), "passages": {}}
+        "page_prompt": os.environ.get("PAGE_PROMPT", ""),
+           "prompt_mode": os.environ.get("TRANSLATION_PROMPT", "targeted"), "passages": {}}
     todo = [p for p in passages if p["id"] not in res["passages"]]
     print(f"{label}: {len(todo)} passage(s) to translate ({len(passages) - len(todo)} done)")
     _progress.start(f"translation quality test: {label}", "translation", len(todo))

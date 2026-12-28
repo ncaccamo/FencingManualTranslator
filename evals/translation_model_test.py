@@ -217,7 +217,8 @@ def run(label, current=False):
     at_end = os.environ.get("PAGE_PROMPT", "").lower() == "end"
     res = {"label": label, "model": os.environ.get("TRANSLATION_MODEL_NAME", ""),
            "first_temp": first_temp or "step 2 default", "prompt_variant": variant,
-           "page_prompt": ("end" if at_end else page_prompt), "pages": {}}
+           "page_prompt": ("end" if at_end else page_prompt),
+           "prompt_mode": os.environ.get("TRANSLATION_PROMPT", "targeted"), "pages": {}}
     if ns and os.path.exists(f"{OUT}/{label}.json"):       # a stopped run goes on where it was
         res["pages"] = json.load(open(f"{OUT}/{label}.json", encoding="utf-8")).get("pages", {})
     calls = []

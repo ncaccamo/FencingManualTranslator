@@ -52,11 +52,12 @@ the operator's business and is not tracked here.)
   speculative decoding, see `docs/remote-gpu.md`), ~0.25 s per source word
   there (25-75 s/page depending on page size; 2.2x slower without it). First try at temperature 0 (repeatable
   wording; retries hotter). A page is never dropped; low-confidence output
-  is flagged inline. A page too long for the whole prompt to fit the
-  model's window gets the page prompt: the same prompt with only that
-  page's term entries (`pipeline/_glossary_table.py`, the term tables
-  `glossary_fr.toml` / `glossary_it.toml`); a page that fits is sent the
-  whole prompt. A reply that still runs out of room is recorded
+  is flagged inline. Every page gets the targeted prompt (2026-12-28): the
+  prompt with only that page's term entries (`pipeline/_glossary_table.py`,
+  the term tables `glossary_fr.toml` / `glossary_it.toml`) and only the
+  general rules tied to words or a layout the page has
+  (`pipeline/prompt_blocks.toml`); `TRANSLATION_PROMPT=whole` goes back to
+  the whole prompt where it fits, else the page prompt. A reply that still runs out of room is recorded
   (`intermediate/cut_off.json`) and stays in the review report until the
   page is complete. A few term rules are checked after translation (table
   entries with `check = "retry"`): a reply that breaks one is asked once
@@ -332,7 +333,10 @@ the operator's business and is not tracked here.)
   only where their source words are on the page), and what must hold is
   checked in code after translation (term checks, `[[term_check]]`, the
   italics gate). Text sent on its own (captions, running heads, tables)
-  uses the page prompt when the whole one does not fit (`prompt_for`).
+  gets the targeted prompt too (`prompt_for`). The targeted prompt was
+  adopted 2026-12-28 after a test showed the same quality as the whole
+  prompt with 40% fewer prompt tokens; it leaves room for new rules, which
+  the whole French prompt no longer did (`docs/evaluation-and-tuning.md`).
   Tested and not adopted (2026-11-22, `evals/translation_model_test.py`):
   the page prompt for every page (47 pages that fit the whole prompt: 40%
   shorter, no faster, slightly worse -- fixes written wrong again 36 vs
@@ -392,7 +396,9 @@ the operator's business and is not tracked here.)
   lower (a measure that favours the whole prompt), so a page that fits
   still gets the whole prompt, unchanged. The entries go after the
   examples: between rules 2 and 4 the server re-read everything after
-  them for each page (+11 s a page).
+  them for each page (+11 s a page). Superseded 2026-12-28 by the targeted prompt on every page (same
+  quality, 5,582 → 3,347 prompt tokens a call, ~3 s a page slower; the
+  whole French prompt had no room left for new rules).
 - **A book's `[terms]` outrank the language's lists in code too
   (2026-11-12).** The lists said barré → "bar"; Joseph-Renaud's `[terms]`
   keep *barré*. The prompt carried the book's term, and the code

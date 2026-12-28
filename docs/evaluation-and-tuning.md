@@ -251,6 +251,38 @@ are free translations, so chrF++ rewards paraphrase.
   Girard 1740 pages the neighbour context leaked nothing and gained
   nothing a reviewer could trace to it (meaning errors 14 vs 16, same
   errors otherwise). Neither adopted.
+- **The targeted prompt (2026-12-28, adopted).** The page prompt less
+  the general rules tied to words or a layout the page does not have
+  (`pipeline/prompt_blocks.toml`: each block a span of the prompt and a
+  pattern on the source text; `_prompt_blocks.py`). Run as
+  `TRANSLATION_PROMPT=targeted` (now the default) against
+  `TRANSLATION_PROMPT=whole` (the whole prompt where it fits, else the page
+  prompt), on `PAGE_SET=retranslation` (97 pages) and the 60 gold passages:
+
+  | | whole | targeted |
+  |---|---|---|
+  | prompt tokens per call (mean) | 5,582 | 3,347 |
+  | largest prompt + reply (window 8,192) | 7,951 | 5,218 |
+  | replies cut off / low confidence | 0 / 0 | 0 / 0 |
+  | pages retried | 17 | 16 |
+  | fixes wrong again / right unaided | 81 / 58 | 76 / 58 |
+  | term checks fired | 95 | 97 |
+  | seconds per page | 45.3 | 48.4 |
+  | gold passages (chrF++) | 46.52 | 46.25 (4 worse, 1 better by >2) |
+
+  Quality the same within noise. Of the 35 fixes on which the runs
+  differ, some went each way: a rule the long prompt let the model ignore
+  was followed under the short one (Masiello 1887: *risposta* →
+  *riposte*, three fixes); two pages that went wrong in targeted had the
+  rule they broke in their prompt (*corps à corps*, *doublé*), so the
+  misses are the model's usual variation, not a rule cut off. Slower per
+  call despite the smaller prompt: the whole prompt is the same text on
+  every page, so the server reuses its processed start; the targeted
+  prompt differs from the first block cut onward. Adopted for the room:
+  the whole French prompt had left ~330 characters for page text, so any
+  new French rule pushed pages onto the page prompt; a new rule tied to
+  words now costs room only on pages that have them. Possible later gain:
+  move the blocks toward the end of the prompt so more of it is reused.
 - **The term tables' checks (2026-11-12).** `evals/glossary_score.py`
   runs each table entry's check over the reviewed books: how many
   `[[fix]]` entries it would have flagged, and on how many reviewed pages
