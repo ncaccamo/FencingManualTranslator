@@ -19,6 +19,12 @@ Scripts that would change it then skip it -- named or under --all -- until
 the run is given --unlock (or that line is removed). Scripts that only read
 (the review report) are not stopped.
 
+A book whose scan was moved to books/_skip (an English translation exists;
+docs/STATUS.md) is skipped too: --all leaves it out, and a script that
+would change it leaves it alone even when named, until the run is given
+--with-skipped (2026-12-28: --all had reprocessed a skipped book whose
+processed folder was still there). Reading scripts take it when named.
+
 A name may also be a book folder (/data/processed/<stem>_translated, or a
 scratch copy of one): reprocess_extracted.py is given folders that way.
 """
@@ -54,6 +60,12 @@ def is_final(stem: str, books_dir: str = BOOKS) -> bool:
         return False
 
 
+def is_skipped(stem: str, books_dir: str = BOOKS) -> bool:
+    """The book's scan is in books/_skip and not in books/."""
+    return (not os.path.exists(f"{books_dir}/{stem}.pdf")
+            and os.path.exists(f"{books_dir}/_skip/{stem}.pdf"))
+
+
 def _all(source: str) -> list:
     if source == "pdf":
         return sorted(os.path.basename(f)[:-4] for f in glob.glob(f"{BOOKS}/*.pdf"))
@@ -66,12 +78,16 @@ def select(argv: list, usage: str, source: str = "processed", writes: bool = Tru
     on, from the positional arguments in `argv` (flags are the caller's),
     --all, or PDF_ONLY. No books named -> the usage and exit. `source`:
     "pdf" = books/*.pdf (step 1), "processed" = processed/<stem>_translated.
-    `writes`: skip books marked final unless --unlock."""
+    `writes`: skip books marked final unless --unlock. Books in books/_skip:
+    out of --all, and out of a writing run even when named, unless
+    --with-skipped."""
     names = [a for a in argv if not a.startswith("--")]
     names += os.environ.get("PDF_ONLY", "").replace(",", " ").split()
     every = "--all" in argv
+    with_skipped = "--with-skipped" in argv
     if every:
-        names = _all(source) + [n for n in names if n not in _all(source)]
+        found = [n for n in _all(source) if with_skipped or not is_skipped(n, books_dir)]
+        names = found + [n for n in names if n not in found]
     if not names:
         print(usage.strip() + "\n\nName the book(s) to work on, or --all.", file=sys.stderr)
         sys.exit(2)
@@ -80,12 +96,17 @@ def select(argv: list, usage: str, source: str = "processed", writes: bool = Tru
     if unknown:
         where = f"{BOOKS}/<stem>.pdf" if source == "pdf" else f"{PROCESSED}/<stem>_translated"
         sys.exit(f"✗ no such book: {', '.join(unknown)} (looked for {where})")
-    out, locked = [], []
+    out, locked, skipped = [], [], []
     for n in dict.fromkeys(names):                       # de-duplicated, in order
         if writes and "--unlock" not in argv and is_final(stem_of(n), books_dir):
             locked.append(stem_of(n))
+        elif writes and not with_skipped and "/" not in n and is_skipped(n, books_dir):
+            skipped.append(n)
         else:
             out.append(n)
+    if skipped:
+        print(f"⊘ skipped book, left alone: {', '.join(skipped)} "
+              f"(its scan is in books/_skip; --with-skipped to work on it anyway)")
     if locked:
         print(f"⊘ finished, left alone: {', '.join(locked)} "
               f"([book] final = true in its overrides file; --unlock to change it anyway)")
@@ -99,3 +120,6 @@ def check_unlocked(stem: str, argv: list, books_dir: str = BOOKS) -> None:
     if "--unlock" not in argv and is_final(stem, books_dir):
         sys.exit(f"⊘ {stem} is marked finished ([book] final = true in its overrides "
                  f"file) -- add --unlock to change it anyway")
+    if "--with-skipped" not in argv and is_skipped(stem, books_dir):
+        sys.exit(f"⊘ {stem} is a skipped book (its scan is in books/_skip) "
+                 f"-- add --with-skipped to change it anyway")

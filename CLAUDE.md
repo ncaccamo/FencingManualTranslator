@@ -100,7 +100,8 @@ no ROCm/Vulkan). `scripts/setup.sh --remote` + `docker-compose.override.yml`
 - Every script takes the books to work on by name, or `--all`
   (`pipeline/_books.py`); none runs on the whole folder by default. A book
   with `[book] final = true` is skipped by anything that writes to it,
-  unless `--unlock`. Keep it that way: finished books must not be
+  unless `--unlock`; a book in `books/_skip` is out of `--all` and left
+  alone unless `--with-skipped`. Keep it that way: finished books must not be
   reprocessed by accident.
 
 - Tools for running and reviewing without ad-hoc scripts: `scripts/queue.py`

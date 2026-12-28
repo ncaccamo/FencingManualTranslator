@@ -27,7 +27,9 @@ Every script works on the books you **name** (the file name without
 whole `books/` folder by default, so a finished book is never reprocessed
 because a new one was added. A book marked finished (`[book] final = true`
 in its overrides file) is left alone even under `--all`, unless the run is
-given `--unlock`. See `docs/per-book-files.md`.
+given `--unlock`. A book moved to `books/_skip` (an English translation
+exists) is likewise left out unless the run is given `--with-skipped`. See
+`docs/per-book-files.md`.
 
 `scripts/setup.sh` is the first-run path (see Section II for the host
 steps it checks). After that, `startup_docker.sh` / `run_full_pipeline.sh`

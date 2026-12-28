@@ -40,7 +40,7 @@ def main(argv):
     for s in sizes:
         out = f"/tmp/fmt_text_size_{stem}_{s:g}.pdf"
         env = dict(os.environ, FMT_TEXT_SIZE=str(s), FMT_SURVEY_OUT=out)
-        r = subprocess.run([sys.executable, f"{HERE}/4_side_by_side_pdf.py", stem, "--unlock"],
+        r = subprocess.run([sys.executable, f"{HERE}/4_side_by_side_pdf.py", stem, "--unlock", "--with-skipped"],
                            env=env, capture_output=True, text=True)
         try:
             d = json.load(open(out[:-4] + ".sizes.json"))

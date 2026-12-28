@@ -10,7 +10,9 @@ details; this page is where to find the right one.
 `docker exec fmt-translator sh -c 'cd /data/evals && python3 <script>'`
 for `evals/`. Every script that changes a book takes the books by name
 or `--all`, and leaves a book marked `[book] final = true` alone unless
-given `--unlock` (`pipeline/_books.py`).
+given `--unlock` (`pipeline/_books.py`). A book whose scan was moved to
+`books/_skip` is left out of `--all`, and left alone even when named,
+unless given `--with-skipped`.
 
 ## Running the pipeline
 

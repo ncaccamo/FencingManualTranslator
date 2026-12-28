@@ -4248,6 +4248,25 @@ def test_books_named_or_all_and_final_lock():
         # a folder (reprocess_extracted.py, scratch copies) is taken as given
         f = f"{d}/elsewhere/a_1900_x_translated"
         assert B.select([f], "u", books_dir=f"{d}/books") == [f]
+        # 2026-12-28: a book moved to books/_skip is out of --all and of a
+        # writing run, named or not, unless --with-skipped; reading takes it named
+        os.makedirs(f"{d}/processed/c_1902_z_translated")
+        os.makedirs(f"{d}/books/_skip")
+        open(f"{d}/books/_skip/c_1902_z.pdf", "w").close()
+        bd = f"{d}/books"
+        assert B.select(["--all"], "u", books_dir=bd) == ["a_1900_x"]
+        assert B.select(["--all", "--with-skipped"], "u", books_dir=bd) == ["a_1900_x", "c_1902_z"]
+        assert B.select(["c_1902_z"], "u", writes=False, books_dir=bd) == ["c_1902_z"]
+        assert B.select(["c_1902_z", "--with-skipped"], "u", books_dir=bd) == ["c_1902_z"]
+        try:
+            B.select(["c_1902_z"], "u", books_dir=bd); assert False, "skipped, named"
+        except SystemExit as e:
+            assert e.code == 1
+        try:
+            B.check_unlocked("c_1902_z", [], bd); assert False, "skipped, one book"
+        except SystemExit:
+            pass
+        B.check_unlocked("c_1902_z", ["--with-skipped"], bd)
         assert B.stem_of(f) == "a_1900_x" and B.folder_of(f) == f
 
 
