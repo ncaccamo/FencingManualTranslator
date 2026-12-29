@@ -7306,5 +7306,30 @@ def test_step_2_sends_the_targeted_prompt_unless_whole_is_asked():
     if os.environ.get("TRANSLATION_PROMPT", "targeted").lower() != "whole":
         assert T.TARGETED_PROMPT is True
 
+def test_distinct_figures_drops_copies_of_one_record():
+    """2026-12-29: step 1 sometimes records one picture twice (André scans
+    26 and 377, Vauresmont 115); the English-only PDF printed the caption
+    twice. Copies go (the decided one wins); two pictures sharing a label but
+    captioned apart stay (Dubois scan 104)."""
+    import importlib
+    sys.path.insert(0, str(_PIPELINE))
+    try:
+        import pymupdf  # noqa: F401  (_render needs it)
+    except ImportError:
+        return
+    R = importlib.import_module("_render")
+    D = R.distinct_figures
+    v = [{"caption": "Attaque au ventre, esquive et riposte à la tête"},
+         {"caption": "Attaque au ventre, esquive et riposte à la tête."}]
+    assert len(D(v)) == 1
+    a = [{"caption": "Fig. 42. — Tiré de Tristan et Iseult (Man. Fr. XIVe siècle) Bibl. Nat.", "decided": True},
+         {"caption": "Fig. 42. — Tiré de Tristan et Iseult (Man. Fr. XIV\\textsuperscript{e} siècle) Bibl. Nat. 21."}]
+    assert D(a) == a[:1]
+    assert D(list(reversed(a))) == a[:1]
+    d = [{"caption": "BADIGEON (le duel dans les 24 heures)."}, {"caption": "Fig. 56bis (en haut)"},
+         {"caption": "Fig. 56bis (en bas)"}]
+    assert D(d) == d
+    assert D([{"caption": ""}, {"caption": ""}]) == [{"caption": ""}, {"caption": ""}]
+
 if __name__ == "__main__":
     sys.exit(_run_plain())

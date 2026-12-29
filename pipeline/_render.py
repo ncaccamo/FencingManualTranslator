@@ -93,6 +93,32 @@ def figure_caption(fig):
     return clean_caption(en or src)
 
 
+def distinct_figures(rows):
+    """A page's figures.json records without the copies step 1 sometimes
+    makes of one picture's record (2026-12-29): a record whose caption is
+    another's but for case and punctuation (Vauresmont scan 115 «… à la
+    tête» / «… à la tête.»; André scan 26), or an undecided record that
+    starts like a caption the reviewer decided on the same page (André scan
+    377, where the copy kept the OCR's «XIV\\textsuperscript{e}»). Two
+    pictures sharing a label but captioned apart stay (Dubois scan 104,
+    «Fig. 56bis (en haut)» / «(en bas)»). The decided record wins."""
+    if not isinstance(rows, list) or len(rows) < 2:
+        return rows
+
+    def key(r):
+        return re.sub(r"[\W_]+", " ", (r.get("caption") or "").lower()).strip()
+
+    order = sorted(range(len(rows)), key=lambda j: not rows[j].get("decided"))
+    kept = []
+    for j in order:
+        r, k = rows[j], key(rows[j])
+        if k and any(k == key(rows[m]) or (rows[m].get("decided") and not r.get("decided")
+                     and len(k) >= 30 and k[:30] == key(rows[m])[:30]) for m in kept):
+            continue
+        kept.append(j)
+    return [rows[j] for j in sorted(kept)]
+
+
 def folio_sides(folder, folios):
     """Per page, where the book prints its number and running head (see
     _layout.folio_plan; reviewer, 2026-10-18), or None for every page when

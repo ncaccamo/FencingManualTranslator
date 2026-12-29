@@ -765,6 +765,7 @@ for folder in [_books.folder_of(n) for n in _books.select(sys.argv[1:],
     if os.path.exists(f"{int_dir}/figures.json"):
         with open(f"{int_dir}/figures.json", encoding="utf-8") as f:
             fig_map = json.load(f)
+        fig_map = {k: _render.distinct_figures(v) for k, v in fig_map.items()}
     use_vlm_figs = bool(fig_map) or os.path.exists(f"{int_dir}/figures.json")
 
     # headers.json, plus two-part heads printed the other way round (_render)
