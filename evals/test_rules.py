@@ -7354,6 +7354,29 @@ def test_figure_number_check_skips_a_doubled_record():
     figs["376"] = [{"caption": "Fig. 47.", "caption_en": "Fig. 47."}]
     assert [x for x in Q.english_only_issues(tr, figs, {}) if x[2] == "caption"]
 
+def test_caption_line_note_skips_a_line_step_3_takes_for_the_caption():
+    """2026-12-30: Masiello 1902 saber pdf 97 -- «Cut to the inside face.» is
+    a line of the text and the plate's caption; step 3 takes the line for the
+    caption (caption_paras) and draws it once, but the report noted that it
+    "may print twice". The note now asks the same question step 3 does; a
+    line step 3 does not take still gets the note, and with no scan to ask
+    the answer is no."""
+    sys.path.insert(0, str(_PIPELINE))
+    try:
+        import pymupdf  # noqa: F401  (_render needs it)
+    except ImportError:
+        return
+    import quality_report as Q
+    body = ("§ 41. — Straight cut to the inside face.\n\nThe straight cut to the inside face is delivered "
+            "in one tempo only and from the following positions, which are listed below in order:\n\n"
+            "Cut to the inside face.\n\n    a) from one's own invitation of terza or from one's own parry.")
+    tr = [""] * 96 + [body]
+    figs = {"96": [{"kind": "inset", "caption": "Sciabolata alla figura interna", "caption_en": "Cut to the inside face"}]}
+    notes = lambda f: [x for x in Q.english_only_issues(tr, figs, {}, f) if x[2] == "caption"]
+    assert notes(None) and notes(lambda i, c: False)
+    assert not notes(lambda i, c: i == 96 and c == "Cut to the inside face")
+    assert Q.caption_drawn_once("/nonexistent", tr, [""] * 97, figs, 96, "Cut to the inside face") is False
+
 def test_bold_section_heading_where_the_text_layer_placed_the_row():
     """2026-12-29: in a bold_headings book a «§ N. — Title.» line the scan's
     text layer placed (centre, indent, flush) was set as plain running text

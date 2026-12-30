@@ -513,13 +513,47 @@ def name_variants(meta: dict, tr: list) -> list:
     return out
 
 
-def english_only_issues(tr: list, figs: dict, tables: dict) -> list:
+def caption_drawn_once(folder: str, tr: list, ex: list, figs: dict, i: int, cap: str) -> bool:
+    """Does the English-only PDF take the text's own line for a picture's
+    caption (_layout.caption_paras, as step 3 does), so the caption is drawn
+    once, under its picture, and the line is not printed again? Masiello
+    1902 saber pdf 97, 2026-12-30: «Cut to the inside face.» is the text's
+    line and the plate's caption, drawn once."""
+    import _render
+    try:
+        import fitz
+    except ImportError:
+        return False
+    I = f"{folder}/intermediate"
+    ocr = next((f for f in glob.glob(f"{I}/*.pdf") if "OCR" in os.path.basename(f)), None)
+    if not ocr or i >= len(ex):
+        return False
+    try:
+        doc = fitz.open(ocr)
+        page = doc[i] if i < len(doc) else None
+        n = len(figs.get(str(i)) or [])
+        boxes = _layout.pictures(folder, i, 0.6, whole=True)[:max(n, 1)]
+        body = _render.split_footnotes(tr[i] or "")[0]
+        src_b = ex[i].split("BODY_TEXT:", 1)[-1]
+        found = _layout.caption_paras(body, src_b, page, folder, i, boxes)
+    except Exception:
+        return False
+    ep = _layout.paras(body)
+    for js in found.values():
+        for j in (js if isinstance(js, (tuple, list)) else (js,)):
+            if 0 <= j < len(ep) and _plainp(ep[j]) == _plainp(cap):
+                return True
+    return False
+
+
+def english_only_issues(tr: list, figs: dict, tables: dict, drawn_once=None) -> list:
     """What the English-only PDF shows that the side-by-side doesn't:
     [(scan, level, kind, detail)]. 2026-11-05 decision-page review: a
     caption printed again as a line of text (Kirchhoffer pdf 52 "Diagram
     A"), a figure number misread ("Fig. 41" between 10 and 12, André scan
     53), a table with no English (step 3 shows the scan's table instead)."""
     import _render
+    drawn_once = drawn_once or (lambda i, c: False)
     out, seq = [], []
     for k in sorted(figs, key=int):
         i = int(k)
@@ -534,7 +568,7 @@ def english_only_issues(tr: list, figs: dict, tables: dict) -> list:
             c = (f.get("caption_en") or "").strip()
             if not c or _render.describes_picture(f.get("caption") or ""):
                 continue
-            if len(_plainp(c)) >= 6 and _plainp(c) in lines:
+            if len(_plainp(c)) >= 6 and _plainp(c) in lines and not drawn_once(i, c):
                 # the book can print a heading in the same words as the
                 # plate's caption (Masiello 1887 "Sword in line"): a note
                 out.append((i + 1, NOTE, "caption", f"caption {c[:50]!r} is also a line of the "
@@ -1304,7 +1338,8 @@ def check_book(folder: str) -> list:
         add(0, "BOOK", "hand edits", str(e))
         edits = {}
 
-    for s, level, kind, detail in english_only_issues(tr, figs, tables):
+    for s, level, kind, detail in english_only_issues(tr, figs, tables,
+                                                      lambda i, c: caption_drawn_once(folder, tr, ex, figs, i, c)):
         add(s, level, kind, detail)
 
     # pages step 2 kept from a reply that ran out of room (cut_off.json,
