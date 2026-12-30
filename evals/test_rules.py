@@ -2789,7 +2789,7 @@ def test_review_report_coup_blow_check_skips_non_fencing_blows():
     for ok in ("a few light blows of the hammer", "the effect of the hammer blow",
                "the Penal Code on blows and wounds", "strike the blade with a sharp blow",
                "a furious blow of the horn", "end with a sharp blow on the opponent's blade",
-               "the effect of a blow with a stick",
+               "the effect of a blow with a stick", "very violent hits, real stick blows, without",
                "he throws himself onto the point"):
         assert not rx.search(ok), ok
     for bad in ("Blows called: threaten-disengage", "on the parried blow",
@@ -7331,6 +7331,28 @@ def test_distinct_figures_drops_copies_of_one_record():
     assert D(d) == d
     assert D([{"caption": ""}, {"caption": ""}]) == [{"caption": ""}, {"caption": ""}]
 
+
+def test_figure_number_check_skips_a_doubled_record():
+    """2026-12-30: André scan 377 has two records of its one Fig. 42 picture;
+    once scan 378 got its Fig. 43 / 44 captions the report read the numbers
+    42, 42, 43 and flagged a misread. The check reads the records the PDF
+    prints (distinct_figures), so the copy is not a second Fig. 42; a real
+    out-of-order number is still flagged."""
+    sys.path.insert(0, str(_PIPELINE))
+    try:
+        import pymupdf  # noqa: F401  (_render needs it)
+    except ImportError:
+        return
+    import quality_report as Q
+    cap = "Fig. 42. — Tiré de Tristan et Iseult (Man. Fr. XIVe siècle) Bibl. Nat."
+    en = "Fig. 42. — Taken from <i>Tristan et Iseult</i> (Man. Fr., 14th century) Bibl. Nat."
+    figs = {"375": [{"caption": "Fig. 41.", "caption_en": "Fig. 41."}],
+            "376": [{"caption": cap, "caption_en": en, "decided": True}, {"caption": cap, "caption_en": en}],
+            "377": [{"caption": "Fig. 43.", "caption_en": "Fig. 43."}, {"caption": "Fig. 44.", "caption_en": "Fig. 44."}]}
+    tr = [""] * 380
+    assert not [x for x in Q.english_only_issues(tr, figs, {}) if x[2] == "caption"]
+    figs["376"] = [{"caption": "Fig. 47.", "caption_en": "Fig. 47."}]
+    assert [x for x in Q.english_only_issues(tr, figs, {}) if x[2] == "caption"]
 
 def test_bold_section_heading_where_the_text_layer_placed_the_row():
     """2026-12-29: in a bold_headings book a «§ N. — Title.» line the scan's

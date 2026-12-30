@@ -528,7 +528,9 @@ def english_only_issues(tr: list, figs: dict, tables: dict) -> list:
         # 3 uses the text as the caption (caption_only_page, <= 20 words)
         lines = {_plainp(l) for l in body.split("\n") if l.strip()} \
             if len(re.sub(r"<[^>]+>", "", body).split()) > 20 else set()
-        for f in figs[k]:
+        # one picture step 1 recorded twice is printed once (distinct_figures):
+        # its copy is no second figure in the number sequence (André scan 377)
+        for f in _render.distinct_figures(figs[k]):
             c = (f.get("caption_en") or "").strip()
             if not c or _render.describes_picture(f.get("caption") or ""):
                 continue

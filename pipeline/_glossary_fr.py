@@ -126,8 +126,9 @@ TERM_RULES = [
      # "blow" is right where coup isn't the fencing action: hammer blows
      # (La Boëssière's mounting chapter), "coups et blessures" (the legal
      # "blows and wounds"), a coup sec on the blade ("a sharp blow"), a bull's
-     # horn, "coups du hasard"
-     r"(?<!hammer )(?<!sharp )(?<!clean )(?<!light )\bblows?\b"
+     # horn, "coups du hasard", «de vrais coups de bâton» ("real stick blows",
+     # Joseph-Renaud pdf 50)
+     r"(?<!hammer )(?<!sharp )(?<!clean )(?<!light )(?<!stick )\bblows?\b"
      r"(?!\s+(?:of\s+(?:the\s+)?(?:hammer|horn|chance)|and\s+wounds|on\s+the\s+(?:opponent|blade)|with\s+a\s+(?:stick|cane))))",
      "coup → attack"),
     (r"\bbottes?\b", r"\bthrusts?\s*/\s*hits?\b", "botte → thrust"),
