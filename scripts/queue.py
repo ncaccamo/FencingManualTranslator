@@ -231,7 +231,12 @@ class Runner:
         if action == "captions":
             return self.run("verify_captions.py", stem, gpu=True) == 0 and self.run("quality_report.py", stem) == 0
         if action == "reprocess":
-            return self.run("reprocess_extracted.py", stem) == 0 and self.run("quality_report.py", stem) == 0
+            # the page numbers a second look already confirmed, put back from
+            # its stored readings, no model: without it a reprocess dropped
+            # them again (Danet scan 169, Blengini 110 and 113; 2026-12-30)
+            return self.run("reprocess_extracted.py", stem) == 0 \
+                and self.run("read_folios.py", stem, "--apply") == 0 \
+                and self.run("quality_report.py", stem) == 0
         self.say(f"  ✗ unknown job: {line}")
         return False
 

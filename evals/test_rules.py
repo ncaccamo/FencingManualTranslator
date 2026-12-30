@@ -5605,6 +5605,86 @@ def test_note_paragraphs_set_in_note_type_join_the_note():
 
 
 
+def test_marked_notes_move_out_of_the_text():
+    # card gen-step2-note-labels (2026-12-30): a note marked «¹», «(*)», «*»
+    # stayed in the English as text (Cordelois pdf 38, Marchionni 1847).
+    sys.path.insert(0, str(_PIPELINE))
+    import _note_continuations as N
+    for s in ("¹ En escrime", "(*) Vedi", "* Sed nihil", "** Par", "*) Il"):
+        assert N._MARKED.match(s), s
+    # an italic word, an ornament, a catalogue entry, a "(1)" note (step 2's own)
+    for s in ("*Threat.* — Attack", "* * * en ne bougeant", "*ABRIDGED HISTORY", "(1) Vedi"):
+        assert not N._MARKED.match(s), s
+    try:
+        import pymupdf as fitz           # the real library: runs in the image
+    except ImportError:
+        return
+
+    def page(rows):
+        pg = fitz.open().new_page(width=400, height=800)
+        for y, size, text in rows:
+            pg.insert_text((40, y), text, fontsize=size)
+        page.docs.append(pg.parent)
+        return pg
+    page.docs = []
+    body = [(100, 11, "La premiere ligne du texte de la page"), (115, 11, "la seconde ligne du meme texte"),
+            (130, 11, "la troisieme ligne qui continue")]
+    note = [(500, 7, "1 En escrime on a la main tournee"), (510, 7, "en tierce lorsque les ongles"),
+            (530, 7, "2 Voyez la position de la garde")]
+    src = ("La premiere ligne du texte de la page la seconde ligne du meme texte la troisieme ligne qui continue"
+           "\n\n¹ En escrime on a la main tournee en tierce lorsque les ongles.\n² Voyez la position de la garde.")
+    en = ("The first line of the page's text¹, the second, the third²"
+          "\n\n¹ In fencing the hand is turned in tierce when the nails.\n² See the position of the guard.")
+    out = N.move_into_notes(en, src, page(body + note))
+    assert out and out.partition(N.FN_HEADER)[0].strip() == "The first line of the page's text¹, the second, the third²"
+    assert out.partition(N.FN_HEADER)[2].strip().split("\n") == [
+        "¹ In fencing the hand is turned in tierce when the nails.", "² See the position of the guard."], out
+    # a second run changes nothing
+    assert N.move_into_notes(out, src, page(body + note)) is None
+    # the same lines in the text's type (a catalogue's «* …»): text
+    assert N.move_into_notes(en, src, page(body + [(y, 11, x) for y, _, x in note])) is None
+    # no text layer (Marchionni 1847): the detector's footnote box decides
+    assert N.move_into_notes(en, src, page([]), "", foot_box=True) == out
+    assert N.move_into_notes(en, src, page([])) is None
+    # ... but never with text after the note (the OCR's order is not the page's)
+    assert N.move_into_notes(en + "\n\nMore text here.", src + "\n\nEncore du texte ici.", page([]),
+                             "", foot_box=True) is None
+
+
+def test_numbered_list_in_text_type_is_not_notes():
+    # card gen-step2-note-labels: step 2 filed drill lines and hall rules
+    # («1. … 2. …» at the foot, Danet pdf 177, Enrichetti pdf 128) as notes.
+    sys.path.insert(0, str(_PIPELINE))
+    import _note_continuations as N
+    from _tx_notes import extract_source_footnotes
+    t = "The text of the page.\n\n1. The first thing to do here.\n\n2. The second thing to do."
+    assert "___FOOTNOTES___" in extract_source_footnotes(t, {})              # Prévost's notes
+    assert extract_source_footnotes(t, {}, numbered_is_text=True) == t
+    # a "(1)" note is a note whatever the type
+    assert "___FOOTNOTES___" in extract_source_footnotes("Text.\n\n(1) A note.", {}, numbered_is_text=True)
+    try:
+        import pymupdf as fitz
+    except ImportError:
+        return
+    docs = []
+
+    def page(size, mark=""):
+        d = fitz.open(); docs.append(d)
+        pg = d.new_page(width=400, height=800)
+        for y, s, x in [(100, 11, "La premiere ligne du texte" + mark), (115, 11, "la seconde ligne du texte"),
+                        (130, 11, "la troisieme ligne du texte"), (145, 11, "la quatrieme ligne du texte"),
+                        (500, size, "1. Je degage et tire quarte"), (515, size, "2. Je degage et tire tierce")]:
+            pg.insert_text((40, y), x, fontsize=s)
+        return pg
+    src = ("La premiere ligne du texte la seconde ligne du texte la troisieme ligne du texte la quatrieme ligne"
+           "\n\n1. Je degage et tire quarte.\n\n2. Je degage et tire tierce.")
+    assert N.numbered_run_in_text_type(src, page(11)) is True
+    assert N.numbered_run_in_text_type(src, page(8)) is False
+    # the text refers to it, though its type is the text's (Prévost-Jollivet pdf 201)
+    assert N.numbered_run_in_text_type(src, page(11, "¹")) is False
+    assert N.numbered_run_in_text_type(src.replace("texte la seconde", "texte¹ la seconde"), page(11)) is False
+
+
 def test_decided_caption_in_parentheses_is_the_label_line():
     """Barbasetti pdf 74: the book prints «(Fig. 30)» under the picture (with
     «(Fig. 31)» under the heading below it, a reference). The decided caption
@@ -7096,6 +7176,13 @@ def test_american_spelling_at_draw_time():
     assert f("Grey Musketeers, grey colour") == "Grey Musketeers, gray color"
     assert f('<td class="centre">favour</td>') == '<td class="centre">favor</td>'
     assert R.typeset("the fencer's honour") == "the fencer’s honor"
+    # 2026-12-30: forms the list lacked, and a long «quotation» in English
+    # (Grisier pdf 146), where only a quoted source word stays as written
+    assert f("two storeys; the armoury; Draughtsman, MOULDER; ploughshares") == \
+        "two stories; the armory; Draftsman, MOLDER; plowshares"
+    assert f("« until a means has been found of saving a man's honour »") == \
+        "« until a means has been found of saving a man's honor »"
+    assert f("the word «honour» of the <i>centre</i>") == "the word «honour» of the <i>centre</i>"
 
 
 def test_glossary_in_capitals_is_a_glossary():
@@ -7482,6 +7569,106 @@ def test_page_with_two_captioned_pictures_takes_a_caption_list():
     assert [f["caption"] for f in fm["377"]] == ["Fig. 43.", "Fig. 44."]
     assert need == [378]            # no English given: step 2 translates them
     assert O.apply_captions(fm, {"pages": {56: ov["pages"][56]}}) == (0, [])
+
+
+def test_report_names_a_note_whose_mark_is_missing():
+    """2026-12-30: a note no text calls passed unseen: the mark lost in
+    translation (Cordelois pdf 98 «riposter¹»), missed or misread by the OCR
+    (Descalzi pdf 34 "(1)" read as "(4)")."""
+    sys.path.insert(0, str(_PIPELINE))
+    try:
+        import pymupdf  # noqa: F401
+    except ImportError:
+        return
+    import quality_report as Q
+    F = "\n\n___FOOTNOTES___\n"
+    lost = lambda tr, extra=None: [(i, k) for i, k, _ in Q.notes_without_mark(tr, extra)]
+    assert lost(["Parry to riposte by a cut-over." + F + "\u00b9 The riposte is an attack."]) == [(0, "1")]
+    assert lost(["Parry to riposte\u00b9 by a cut-over." + F + "\u00b9 The riposte is an attack."]) == []
+    assert lost(["The King of Sardinia (4), superior (2)." + F + "(1) A Count. (2) See Plate 2."]) == [(0, "1")]
+    # notes run on in one line; a reference with a number inside a note is no note
+    assert Q.book_notes("(1) See \u00a7 7. (2) Note 5 (on page 13). (3) End.") == \
+        [("1", "See \u00a7 7. (2) Note 5 (on page 13). (3) End."), ("2", "Note 5 (on page 13). (3) End."), ("3", "End.")]
+    assert lost(["Great cuts, of the thrusts (3), wood (1)." + F + "(1) Travels. (2) Saber. (3) Thrust."]) == [(0, "2")]
+    # notes set "1. ...", "1 ..." or "\u00b9. ..." (Edom, Jacob, Cordelois pdf 279)
+    assert lost(["105 centimeters\u00b9;" + F + "\u00b9. The grip."]) == []
+    assert lost(["Change the engagement 1, parry." + F + "1 I always recommend."]) == [(0, "1")]
+    # called in the page's table, or in another note
+    assert lost(["[[TABLE]]" + F + "(1) Firm-footed."], {0: "<td>feint (1)</td>"}) == []
+    assert lost(["Text (1)." + F + "(1) Tancredi (*), stronger.\n(*) See Tasso."]) == []
+    # a joined sentence takes its mark to the page before, over a blank page,
+    # and through a run of pages (Florio pdf 49-51); the page at fault is named
+    run = ["Barbarian (1).", "Enemies (1)." + F + "(1) Travels.", "Forms." + F + "(1) Murat."]
+    assert lost(run) == []
+    assert lost([run[0], "[Empty page]", run[2]]) == []
+    assert lost(["None." + F + "(1) A.", "One (1)." + F + "(1) B.", "Two (1)." + F + "(1) C."]) == [(0, "1")]
+
+
+
+def test_split_sentence_joined_over_a_marked_note():
+    """2026-12-30: a sentence split over the page turn stayed in halves when
+    the page's note was marked "\u00b9" or "(*)" instead of "(1)": Cordelois
+    pdf 251 \u00abaux habi-\u00bb | \u00abtudes contract\u00e9es\u00bb, 27 of its pages."""
+    import importlib
+    sys.path.insert(0, str(_PIPELINE))
+    T = importlib.import_module("_ocr_text")
+    for mark in ("(1)", "\u00b9", "(*)", "*)", "*"):
+        p = [{"body": f"Answer.\n\nIt depends on the habi-\n\n{mark} See page 110.", "page_raw": "1"},
+             {"body": "tudes contracted in bouts, often repeated. The next one.", "page_raw": "2"}]
+        assert T.join_split_sentences(p) == 1, mark
+        assert "habitudes contracted" in p[0]["body"] + p[1]["body"], (mark, p)
+        assert p[0]["body"].endswith(f"{mark} See page 110."), (mark, p)
+    # a "* * *" break is no note
+    assert not T._FOOTNOTE_BLOCK.search("Text.\n\n* * * more")
+
+
+def test_report_names_a_note_left_in_the_text():
+    """2026-12-30: Florio's notes "(a)", Marchionni pdf 300 and Andr\u00e9 pdf 298
+    printed in the text; and a line of text filed as the rest of a note
+    (Grisier pdf 492), or the rest of a note whose beginning is in the text."""
+    sys.path.insert(0, str(_PIPELINE))
+    try:
+        import pymupdf  # noqa: F401
+    except ImportError:
+        return
+    import quality_report as Q
+    F = "\n\n___FOOTNOTES___\n"
+    left = lambda t: [k for _, k, _ in Q.notes_in_text([t])]
+    assert left("SECOND TABLE (a)\n\nText.\n\n(a) The reader will understand.") == ["a"]
+    assert left("Cut over the point (1) from terza.\n(1) Vulgarly called <i>Coup\u00e9</i>.") == ["1"]
+    # a numbered list nothing calls; letters of a figure at a line's head; a catalogue
+    assert left("Three rules:\n(1) First.\n(2) Second.") == []
+    assert left("Feint to the Flank (d), hit\n(d), and in guard parry.") == []
+    assert left("Titles marked * are in print.\n* COLLECTION of buildings.") == []
+    carried = lambda tr: [i for i, _ in Q.carried_without_note(tr)]
+    assert carried(["The skilled masters.", "We do not." + F + "\u2026 followed the theories (1)."]) == [1]
+    assert carried(["Text (1)." + F + "(1) A note that runs", "[Empty page]", "Text." + F + "\u2026 on."]) == []
+
+
+def test_report_names_a_table_the_ocr_read_wrongly():
+    """2026-12-30: Edom pdf 376 printed "mais quarte," some 700 times in a
+    table cell; some fifty right-hand pages of Masiello's 1902 synoptic tables
+    had lost or merged rows the numbered left-hand page still had; none was
+    in the review report."""
+    sys.path.insert(0, str(_PIPELINE))
+    import quality_report as Q
+    row = lambda *c: "<tr>" + "".join(f"<td>{x}</td>" for x in c) + "</tr>"
+    tab = lambda *r: "<table><tr><th>No.</th></tr>" + "".join(r) + "</table>"
+    left = lambda ns: tab(*(row(n, "<i>terza</i>") for n in ns))
+    right = lambda n: tab(*(row("cut to the head", "arm above") for _ in range(n)))
+    T = "[[TABLE]]"
+    f = lambda tr, **en: Q.table_faults(tr, {k[1:]: {"en": [v]} for k, v in en.items()})
+    assert f([T, T], p0=left(range(14, 20)), p1=right(6)) == []
+    assert [i for i, _ in f([T, T], p0=left(range(14, 20)), p1=right(4))] == [1]
+    # the page edit is what counts, not the table it replaced
+    assert f([T, right(6)], p0=left(range(14, 20)), p1=right(4)) == []
+    # a table two pages on, or under running text of its own numbering: no pair
+    assert f([T, "Text.", T], p0=left(range(1, 7)), p2=right(3)) == []
+    assert [i for i, _ in f([T], p0=left([242, 243, 214, 245, 246, 247]))] == [0]
+    assert f([T], p0=left([3, 9, 1, 12, 7, 5])) == []           # scores, not row numbers
+    assert [i for i, _ in f([T], p0=tab(row("a", "but quarte, " * 30)))] == [0]
+    assert f([T], p0=tab(row("to the arm, to the head, to the arm, to the flank"))) == []
+
 
 if __name__ == "__main__":
     sys.exit(_run_plain())

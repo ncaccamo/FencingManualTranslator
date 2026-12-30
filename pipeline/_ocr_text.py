@@ -266,7 +266,11 @@ def join_split_sentences(parsed: list, moved: frozenset = frozenset()) -> int:
 # A "* * *" section break is not a footnote marker: taking it for one hid
 # the real split at the foot of the page (LaMarche, Spinnewyn, Tiboldi;
 # 15 pages, 2026-10-02).
-_FOOTNOTE_BLOCK = re.compile(r"\n[ \t]*\n[ \t]*(?:\(1\)|\*(?![ \t]*\*))[ \t][\s\S]*\Z")
+# A note's mark may also be "¹", "(*)" or "*)": Cordelois's 27 sentences split
+# over a note «¹ …» stayed in halves, words broken («habi-» | «tudes»), and
+# Marchionni's over «(*)» (2026-12-30).
+_FOOTNOTE_BLOCK = re.compile(
+    r"\n[ \t]*\n[ \t]*(?:\(1\)|\u00b9|\(\*{1,3}\)|\*\)|\*(?![ \t]*\*))[ \t][\s\S]*\Z")
 
 # The author's footnotes closing a page's text: a blank line, then "(1) " or
 # "* " -- everything from there to the end of the page. Not "1." -- that is

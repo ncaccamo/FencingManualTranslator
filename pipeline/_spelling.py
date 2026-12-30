@@ -17,7 +17,8 @@ are listed in full. Left alone:
   - text in <i>…</i> (kept French / Italian terms: «sabre», «centre» are
     French words too) and inside HTML tags;
   - text in [square brackets] (a title as printed, rule 0) and in «guillemets»
-    (a word quoted in the source language in a note);
+    (a word quoted in the source language in a note: up to six words. A
+    longer «quotation» is the book's own, in English: Grisier pdf 146);
   - "Grey" with a capital (a family name); lower-case grey -> gray;
   - the society «Le Sabre», a French title «Theatre d'honneur», "lustres"
     (five-year periods).
@@ -133,6 +134,13 @@ _add("pyjamas", "pajamas")
 _add("cheque", "check", ("", "s"))
 _add("gaol", "jail", ("", "s", "er", "ers"))
 _add("storey", "story")
+_add("storeys", "stories")
+_add("armoury", "armory")
+_add("armouries", "armories")
+_add("ploughshare", "plowshare", ("", "s"))
+_add("moulder", "molder", ("", "s"))
+_add("draughtsman", "draftsman")
+_add("draughtsmen", "draftsmen")
 _add("tyre", "tire", ("", "s"))
 _add("aluminium", "aluminum")
 _add("ageing", "aging")
@@ -176,6 +184,8 @@ def american_spelling(text):
         return text
     out, at = [], 0
     for m in _PROTECT.finditer(text):
+        if m.group(0)[0] == "«" and len(m.group(0).strip("«» ").split()) > 6:
+            continue                    # a quotation in English, not a source word
         out.append(_convert(text[at:m.start()]))
         out.append(m.group(0))
         at = m.end()

@@ -1188,6 +1188,19 @@ split-sentence join, like a blank page (`join_split_sentences(…, moved)`):
 otherwise the sentence running around the plate stays split (Girard scans
 13 | 15 around plate 14, 48 | 50 around plate 49, which the OCR numbered).
 
+### 1.22 Ruled tables read wrongly without a warning (2026-12-30)
+
+Dense or sideways ruled tables come back with rows lost, merged or shifted
+into the next column (Masiello's 1902 synoptic tables, some fifty pages), as
+loose lines, or with one cell that runs on (Edom pdf 376: "mais quarté," some
+700 times). The translation of such a table reads well, so nothing showed.
+The review report now names a cell that repeats, row numbers that break their
+run, and a right-hand page whose rows do not match the numbered left-hand
+page (`quality_report.table_faults`). Repair: `table_from_scan.py` where the
+scan has a text layer and printed rules, else a page edit from the scan. Where
+one column follows from another (each final parry has its own fixed list of
+ripostes) that is a check on every row.
+
 ## Part 2 — Translation (Qwen3.8-27B i1-Q4_K_S, port 11434)
 
 Qwen3.8-27B is the default since 2026-09-25 (translation model selection
@@ -1746,6 +1759,31 @@ reader can always tell body from note:
   text layer mixes 8–10 pt text with 6–8 pt notes, so nothing moves there:
   its pdf 24 is a hand edit. Paragraphs are matched by place, so only when
   the source and the English have as many.
+
+  *2026-12-30, notes with another mark (same module):* step 2 knows only
+  `(N)`, so a note marked `¹`, `(*)`, `*` or `*)` stayed in the text
+  (Cordelois pdf 38, Marchionni 1847, Danet pdf 234). It moves when its
+  lines down to the foot are all in the note type, by line height or by the
+  text layer's font size (Cordelois's line boxes are uneven, its sizes are
+  not), or, where the type cannot tell (no text layer), when the layout
+  detector has a footnote box on the lower half of the page and only marked
+  notes follow. The opposite fault: a drill or a list of rules set
+  `1. … 2. …` at the foot was filed as notes (Danet pdf 177, Enrichetti
+  pdf 128). Step 2 now asks the scan (`numbered_run_in_text_type()`): a run
+  in the text's type, with no `¹` or `(1)` above it, stays text.
+  *2026-12-30, the mark in the text:* a note at the foot says nothing of its
+  mark above. Marks went missing three ways: lost in translation (Cordelois
+  pdf 98 *riposter¹*), missed by the OCR (Danet pdf 234 `*`), or misread
+  ("(4)" for "(1)": Descalzi pdf 34, Marchionni pdf 170). The review report
+  now names a note nothing calls (`notes_without_mark()`), a note still in
+  the text (`notes_in_text()`: Florio's "(a)") and text filed as the rest of
+  a note (`carried_without_note()`: Grisier pdf 492).
+  With the notes gone from the text the report also saw the sentences they
+  had kept apart: step 1 joined a sentence over a page turn only past a
+  `(1)` or `*` note, so Cordelois's stayed in halves over `¹` ("habi-" |
+  "tudes"). `_FOOTNOTE_BLOCK` now knows the other marks. Not caught: a note
+  carried over with no mark of its own, which step 1 can still splice into
+  the text (Florio pdf 31-33, Cordelois pdf 261).
 - `pull_footnotes()` — our `†N` footnoted-term markers, deduped once per book.
 
 ### 2.12 Italian sample, and two cache/heading traps (2026-09-30)

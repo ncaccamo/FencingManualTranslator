@@ -1173,15 +1173,21 @@ def move_note_continuations(folder: str) -> int:
     if not (pdf and os.path.exists(tp) and os.path.exists(ep)):
         return 0
     import fitz
+    import _layout
     import _note_continuations
     tr = _pageio.split_pages(open(tp, encoding="utf-8").read())
     ex = _pageio.split_pages(open(ep, encoding="utf-8").read())
     if len(tr) != len(ex):
         return 0
+    # the layout detector's footnote boxes (lower half of the page): a marked
+    # note («¹», «(*)») where the type cannot tell (no text layer)
+    lay = (_layout.load(folder) or {}).get("pages", {})
+    foot = {int(k) for k, v in lay.items()
+            if any(bx[0] == "footnote" and bx[2][1] >= 0.5 for bx in v.get("boxes", []))}
     doc, changed = fitz.open(pdf), []
     for i in range(min(len(tr), len(doc))):
         new = _note_continuations.move_into_notes(
-            tr[i], ex[i].split("BODY_TEXT:", 1)[-1], doc[i], tr[i - 1] if i else "")
+            tr[i], ex[i].split("BODY_TEXT:", 1)[-1], doc[i], tr[i - 1] if i else "", i in foot)
         if new is not None and new != tr[i]:
             tr[i] = new
             changed.append(i + 1)
@@ -1730,6 +1736,23 @@ def _fallback(best_candidate, clean_text: str, src_words: int, fn_seen: set) -> 
         return f"[translation unavailable — original text follows]\n{clean_text}"
 
 
+def numbered_list_on_scan(folder, i: int, src_body: str) -> bool:
+    """Scan page i closes on a "1. … 2. …" run printed in the text's type
+    (_note_continuations.numbered_run_in_text_type). False when there is no
+    such run, or no scan to look at."""
+    if not folder or not re.search(r"(?m)^\(?\d{1,2}[.)]\s", src_body):
+        return False
+    I = f"{folder}/intermediate"
+    pdf = next((os.path.join(I, f) for f in os.listdir(I) if f.endswith("OCR.pdf")), None) \
+        if os.path.isdir(I) else None
+    if not pdf:
+        return False
+    import fitz
+    import _note_continuations
+    with fitz.open(pdf) as doc:
+        return i <= len(doc) and _note_continuations.numbered_run_in_text_type(src_body, doc[i - 1]) is True
+
+
 def translate_page(page_text: str, i: int, n: int, st: dict) -> str:
     """Translate one extracted.txt page record -> its translation.txt entry.
     Never raises and never returns nothing: a failed page comes back as a
@@ -1784,10 +1807,13 @@ def translate_page(page_text: str, i: int, n: int, st: dict) -> str:
     best_is_cut = False         # the try kept if every try fails ran out of room
     term_first, term_found = None, []   # the first try, when all it failed was a checked term rule
 
+    # a closing "1. … 2. …" run the scan prints in the text's type is a list, not notes
+    numbered_is_text = numbered_list_on_scan(st.get("folder"), i, clean_text)
+
     def accept(candidate):
         candidate = match_boundary_punctuation(candidate, clean_text)
         candidate, n_fn = pull_footnotes(candidate, clean_text, fn_seen, lang=BOOK_LANG)
-        candidate = extract_source_footnotes(candidate, fn_state)
+        candidate = extract_source_footnotes(candidate, fn_state, numbered_is_text)
         print(f" ✓{'  (%d fn)' % n_fn if n_fn else ''}")
         return candidate
 
@@ -2021,6 +2047,7 @@ def retranslate_pages(stem: str, spec: str = "") -> None:
             continue
         st["context"] = neighbour_context(ex, s_ - 1) if PAGE_CONTEXT else None
         st["kind"] = kinds.get(s_ - 1)
+        st["folder"] = folder
         tr[s_ - 1] = translate_page(ex[s_ - 1].strip(), s_, len(ex), st)
         record_cut_off(folder, s_, st.get("page_cut", False))
         record_term_left(folder, s_, st.get("term_left"))
@@ -2186,6 +2213,7 @@ def main():
                 calls = MODEL_CALLS
                 _st["context"] = neighbour_context(pages, i - 1) if PAGE_CONTEXT else None
                 _st["kind"] = kinds.get(i - 1)
+                _st["folder"] = folder
                 translated_pages.append(translate_page(pages[i - 1], i, len(pages), _st))
                 record_cut_off(folder, i, _st.get("page_cut", False))
                 record_term_left(folder, i, _st.get("term_left"))

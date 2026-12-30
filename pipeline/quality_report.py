@@ -908,6 +908,181 @@ def repeated_notes(tr: list) -> list:
     return out
 
 
+_SUP = "\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079"
+_BOOK_NOTE = re.compile(rf"\((\d{{1,2}}|[a-z]|\*{{1,4}})\)|([{_SUP}]{{1,2}}|\*{{1,3}}\)?)(?=\s)")
+
+
+def _note_key(m) -> str:
+    """The mark of a book's note, however it is set: (1) and ¹ are "1",
+    (a) is "a", *, (*) and *) are "*"."""
+    k = m.group(1) or m.group(2).rstrip(")")
+    return "".join(str(_SUP.index(c) + 1) if c in _SUP else c for c in k)
+
+
+def _note_refs(key: str, text: str) -> int:
+    """How often the text calls note `key`. A mark that opens a line is a
+    note or a numbered item, not a call."""
+    if key[0] == "*":
+        rx = rf"(?<!\*)\*{{{len(key)}}}(?!\*)"
+    elif key.isdigit():
+        sup = "".join(_SUP[int(c) - 1] if c != "0" else "\u2070" for c in key)
+        rx = rf"(?<![{_SUP}\u2070]){sup}(?![{_SUP}\u2070])|\({key}\)|<sup>\s*\(?{key}\)?\s*</sup>"
+    else:
+        rx = rf"\({key}\)"
+    return sum(1 for m in re.finditer(rx, text)
+               if text[text.rfind("\n", 0, m.start()) + 1:m.start()].strip(" (>\u00bb"))
+
+
+def book_notes(notes: str) -> list:
+    """The book's own notes in a page's note block: [(key, opening words)].
+    Step 2 may run them on, "(1) … (2) …": the next number after the end of
+    a sentence opens the next one."""
+    out = []
+    for line in notes.split("\n"):
+        line = line.strip()
+        bare = re.match(rf"(\d{{1,2}}|[{_SUP}])\.? (?=\S)", line)   # "1. …", "1 …", "¹. …" (Edom, Jacob)
+        if bare:
+            out.append((_note_key(re.match(r"()(.+)", bare.group(1))), line[bare.end():].strip()))
+            continue
+        m = _BOOK_NOTE.match(line)
+        if not m:
+            continue
+        while m:
+            key = _note_key(m)
+            out.append((key, line[m.end():].strip()))
+            if not (key.isdigit() and m.group(1)):
+                break
+            m = re.compile(rf"(?<=[.!?»”\"\u2026)>\u2014-]\s)\(({int(key) + 1})\)()(?=\s)").search(line, m.end())
+    return out
+
+
+def notes_without_mark(tr: list, extra=None) -> list:
+    """The book's notes no text calls: the mark was lost in translation, or
+    the OCR missed or misread it (Cordelois pdf 98 «riposter¹»; Descalzi
+    pdf 34, "(1)" read as "(4)"; 2026-12-30). Looked for in the page's text,
+    its tables and captions (`extra`: page index -> their text), its other
+    notes, and -- a sentence split over a page break is joined on one page,
+    its mark with it -- the nearest page with text on either side, beyond
+    what that page's own notes use. Returns (page index, mark, opening)."""
+    extra = extra or {}
+    parts = [(t or "").partition(FN_HEADER)[::2] for t in tr]
+    body = [b + "\n" + extra.get(i, "") for i, (b, _) in enumerate(parts)]
+    own = [book_notes(n) for _, n in parts]
+    filled = [i for i, (b, _) in enumerate(parts) if b.strip() not in ("", "[Empty page]")]
+    at = {i: n for n, i in enumerate(filled)}
+    calls, holder = {}, {}
+
+    def place(note, seen):
+        """Give `note` (page, key, n) a call: on its own page, else the page
+        before or after; a call another note holds is freed when that note
+        finds another. So a run of pages that each begin with the end of a
+        joined sentence, every mark one page early, comes out right (Florio
+        pdf 49-51), and the note without a call is the one named."""
+        i, key, _ = note
+        n = at.get(i)
+        near = [i] if n is None else [i] + [filled[j] for j in (n - 1, n + 1) if 0 <= j < len(filled)]
+        for j in near:
+            if (j, key) not in calls:
+                calls[(j, key)] = _note_refs(key, body[j])
+            for c in range(calls[(j, key)]):
+                if (j, key, c) in seen:
+                    continue
+                seen.add((j, key, c))
+                if (j, key, c) not in holder or place(holder[(j, key, c)], seen):
+                    holder[(j, key, c)] = note
+                    return True
+        return False
+
+    todo = [(i, key, n) for i, notes in enumerate(own) for n, (key, _) in enumerate(notes)]
+    # notes called on their own page first, so a missing mark is laid to the
+    # page that misses it and not to the next one along
+    todo.sort(key=lambda x: not _note_refs(x[1], body[x[0]]))
+    out = []
+    for i, key, n in todo:
+        # called in the text, or inside another note: a second "(*)" in the
+        # note block
+        if not place((i, key, n), set()) and (key.isdigit() or not _note_refs(key, parts[i][1])):
+            out.append((i, key, own[i][n][1]))
+    return sorted(out)
+
+
+def carried_without_note(tr: list) -> list:
+    """A line filed as the rest of the last page's note ("… ") where the last
+    page with text has no notes: either the page's own text, taken for a note
+    (Florio pdf 66, Grisier pdf 492, Masiello fioretto pdf 33), or a note
+    whose beginning is still in the last page's text (2026-12-30). Returns
+    (page index, opening)."""
+    out, before = [], ""
+    for i, t in enumerate(tr):
+        text, _, notes = (t or "").partition(FN_HEADER)
+        for line in notes.split("\n"):
+            if line.startswith("\u2026 ") and not before.strip():
+                out.append((i, line[2:]))
+        if text.strip() not in ("", "[Empty page]"):
+            before = notes
+    return out
+
+
+def notes_in_text(tr: list) -> list:
+    """A note still in the text: a paragraph opening on "(1)", "(a)", "(*)"
+    or ¹ whose mark the text above calls (Florio pdf 35-40, notes "(a)";
+    Marchionni pdf 300; 2026-12-30). A bare * is left out: a catalogue sets
+    its entries so. Returns (page index, mark, opening)."""
+    out = []
+    for i, t in enumerate(tr):
+        text = (t or "").partition(FN_HEADER)[0]
+        for m in re.finditer(r"(?m)^(?=\S)", text):
+            n = _BOOK_NOTE.match(text, m.start())
+            if n and not (n.group(2) or "").startswith("*") \
+                    and re.match(r"\s*(?:<i>)?[^\W\d_a-z]|\s*[«“»>]", text[n.end():]) and _note_refs(_note_key(n), text[:m.start()]):
+                out.append((i, _note_key(n), text[n.end():].split("\n")[0].strip()))
+    return out
+
+
+def table_faults(tr: list, tables: dict) -> list:
+    """A table the OCR read wrongly, seen without the scan (2026-12-30):
+    - a cell where the same words run on and on (Edom pdf 376: "mais quarte,"
+      some 700 times, printed as it stood);
+    - a table printed across two facing pages, whose left page numbers its
+      rows: the right page must have as many (Masiello's synoptic tables of
+      1902, some fifty pages with rows lost, merged or shifted);
+    - the row numbers themselves, where one breaks the run ("243, 214, 245").
+    The table is the one the PDFs draw: the page's own HTML (a page edit), or
+    tables.json's English. Returns (page index, detail)."""
+    def _rows(i):
+        """The body rows' first cell and all the cells, or [] with no table."""
+        html = re.findall(r"(?s)<table\b.*?</table\s*>", tr[i] or "")
+        if not html and "[[TABLE]]" in (tr[i] or ""):
+            html = [h for h in (tables.get(str(i)) or {}).get("en") or [] if h]
+        rows = [re.findall(r"(?s)<td\b[^>]*>(.*?)</td>", r) for h in html
+                for r in re.findall(r"(?s)<tr\b.*?</tr>", h) if "<th" not in r]
+        return [[re.sub(r"<[^>]+>", " ", c).strip() for c in r] for r in rows if r]
+
+    out, left = [], None                 # left: (page index, rows) of a numbered table
+    for i in range(len(tr)):
+        rows = _rows(i)
+        for r in rows:
+            m = next((m for c in r for m in [re.search(r"(\S.{4,60}?\S)(?:[\s,;]+\1){4,}", c)] if m), None)
+            if m:
+                out.append((i, f"a table cell repeats {m.group(1)[:40]!r} over and over: the OCR ran on. "
+                               "Read the table on the scan and write it in a page edit"))
+                break
+        nums = [int(m.group()) for r in rows for m in [re.match(r"\d+(?=\s|$)", r[0])] if m]
+        steps = [b - a for a, b in zip(nums, nums[1:])]
+        if len(nums) >= 5 and len(nums) >= 0.6 * len(rows) and steps.count(1) >= 0.5 * len(steps):
+            odd = [f"{a}, {b}" for a, b in zip(nums, nums[1:]) if b - a != 1]
+            if odd:
+                out.append((i, f"the table's row numbers break off at {odd[0]}: a number misread, or a "
+                               "row lost or cut in two"))
+            left = (i, len(rows))
+            continue
+        if left and left[0] == i - 1 and len(rows) >= 1 and not nums and len(rows) != left[1]:
+            out.append((i, f"the table has {len(rows)} rows, the numbered table on the page before it "
+                           f"{left[1]}: rows lost, merged or shifted. table_from_scan.py, or a page edit"))
+        left = None
+    return out
+
+
 def page_turn_splits(tr: list) -> list:
     """A sentence still split across a page break in the English: the page
     ends mid-sentence and the next page with text continues in lowercase.
@@ -1120,6 +1295,24 @@ def check_book(folder: str) -> list:
         add(s_, CHECK, "note", f"note †{num} \"{label}: {term}\" repeats the one on scan "
             f"{first} -- remove it and its mark")
 
+    tabs = json.load(open(f"{I}/tables.json", encoding="utf-8")) if os.path.exists(f"{I}/tables.json") else {}
+    extra = defaultdict(str)
+    for k, v in tabs.items():
+        extra[int(k)] += "\n".join(h for h in v.get("en") or [] if h)
+    for k, v in figs.items():
+        extra[int(k)] += "".join("\ncaption: " + (f.get("caption_en") or f.get("caption") or "") for f in v)
+    for i, key, words in notes_without_mark(tr, extra):
+        had = _note_refs(key, ex[i].split("BODY_TEXT:", 1)[-1])
+        add(i + 1, CHECK, "note", f"nothing in the text calls note {key} ({words[:50]!r}\u2026): "
+            + ("the source text has the mark, the English lost it" if had else
+               "the OCR missed or misread the mark, or the book prints none"))
+    for i, words in carried_without_note(tr):
+        add(i + 1, CHECK, "note", f"\u201c{words[:50]}\u2026\u201d stands as the rest of the last page's "
+            "note, but that page has none: text taken for a note, or a note left in the last page's text")
+    for i, key, words in notes_in_text(tr):
+        add(i + 1, CHECK, "note", f"note {key} ({words[:50]!r}\u2026) is still in the text, "
+            "not at the foot of the page")
+
     for i, a, b in page_turn_splits(tr):
         add(i + 1, CHECK, "split", f"sentence split across the page break: "
             f"\u2026{a[-40:]!r} | {b[:40]!r}\u2026")
@@ -1299,6 +1492,8 @@ def check_book(folder: str) -> list:
             if left:
                 add(int(k) + 1, CHECK, "table", f"{len(left)} table cell(s) left untranslated, "
                     f"e.g. {left[0][:50]!r}")
+    for i, detail in table_faults(tr, tables):
+        add(i + 1, CHECK, "table", detail)
 
     # running heads left in French: one entry per distinct head, on its
     # first page, listing where else it appears

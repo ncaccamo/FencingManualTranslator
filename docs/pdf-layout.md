@@ -307,8 +307,9 @@ centred, level with it, above the text (`_layout.picture_caption`).
   practised -> practiced, skilful -> skillful, travelled -> traveled,
   duellist -> duelist ...), case kept; never a pattern, so exercise,
   treatise, remise stay. Left as written: italics (kept French / Italian
-  terms: «sabre», «centre»), `[titles as printed]`, «guillemets», the
-  society «Le Sabre», a capital "Grey" (a name). Both go through
+  terms: «sabre», «centre»), `[titles as printed]`, a word or phrase in
+  «guillemets» (up to six words; a longer quotation is English), the society
+  «Le Sabre», a capital "Grey" (a name). Both go through
   `_render.typeset()`; the prompt also asks for American spelling.
 - **Two-column lessons** (Barbasetti: the master's actions left, the
   pupil's numbered steps "I. TEMPO …" right) arrive as two blocks; when

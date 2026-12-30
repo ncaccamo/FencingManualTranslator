@@ -78,13 +78,15 @@ def pull_footnotes(text: str, source_text: str = "", seen: set = None, lang: str
 # (the facing page still carries the original). See docs/model-quirks.md.
 
 
-def extract_source_footnotes(text: str, state: dict) -> str:
+def extract_source_footnotes(text: str, state: dict, numbered_is_text: bool = False) -> str:
     """Pull the book's own numbered footnotes ("(1) L'origine de ...") out
     of the body and into the ___FOOTNOTES___ block, so a reader can tell
     body from note. A footnote that runs off the bottom of a page (no
     terminal punctuation) sets state['open']; the next page's leading
     lower-case paragraph is then taken as its continuation and rendered in
-    that page's note strip, prefixed '…'."""
+    that page's note strip, prefixed '…'. `numbered_is_text`: the scan prints
+    the page's closing "1. … 2. …" run in the text's type, so it is a list,
+    not notes (_note_continuations.numbered_run_in_text_type)."""
     parts = text.split("\n" + FN_HEADER + "\n", 1)
     body = parts[0]
     existing = parts[1] if len(parts) > 1 else ""
@@ -128,7 +130,8 @@ def extract_source_footnotes(text: str, state: dict) -> str:
     _tnums = [int(_NOTE_START.match(paras[k].strip()).group(1))
               for k in range(_tail, len(paras))]
     _treat_tail = (
-        0 < _tail < len(paras)
+        not numbered_is_text
+        and 0 < _tail < len(paras)
         and not _NOTE_START.match(paras[0].strip())
         and not paras[_tail - 1].rstrip().endswith(":")
         and _tnums == list(range(1, len(_tnums) + 1))

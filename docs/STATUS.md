@@ -296,20 +296,12 @@ the operator's business and is not tracked here.)
    - Step 2's repeated-note pass and note conversion skip low-confidence
      pages, leaving raw "It. …" notes (Bruno pdf 33, 153, 194: six notes on
      one page). Cleared there by `[[fix]]` with the banner.
-   - Step 2's note handling misfiles text (found 2026-12-29, patched per
-     page by `[[fix]]`): (a) a numbered list at a page's foot taken for
-     notes «1. 2. …» (`_tx_notes`, the "bare 1. .. 2. .. run" guess) --
-     drill lines in Danet pdf 177-179, 253-254, 280, Blengini pdf 115-117,
-     Enrichetti pdf 128 (a hits / parries table), Saint-Martin pdf 32 (the
-     hall rules); (b) after a note that breaks off, the next page's body
-     taken for its continuation (Florio pdf 171, Danet), while the real
-     continuation stays in the body (Florio pdf 170, 172; Edom pdf 446);
-     (c) notes marked «¹», «(*)» or «*» not recognized at all, so they are
-     drawn as body paragraphs: Cordelois (70 pages), Marchionni 1847 (17),
-     Florio (6), Danet (3), Edom (5, patched), one page each in André,
-     Cloutier, Dubois, Masiello foil, Saint-Martin, Tiboldi. A fix would use
-     the note type size the way `_note_continuations` does; it needs a
-     dry run over every book (owner card).
+   - Step 2 can take the next page's body for the continuation of a note
+     that breaks off (Florio pdf 171, Danet), while the real continuation
+     stays in the body (Florio pdf 170, 172; Edom pdf 446): patched per page
+     by `[[fix]]`; the review report names what is left ("note"). Notes
+     marked «¹», «(*)» or «*», and a numbered list taken for notes, are
+     handled since 2026-12-30 (`docs/model-quirks.md` §2.11).
    - Step 1 head reconciliation shows a wrong chapter as the running head
      ("CHAPITRE V" on about 42 odd pages of other chapters in André), and
      files a running head as a body title on some pages (André 7 pages:

@@ -216,7 +216,12 @@ side-by-side PDF. What it checks:
   the prompt's kept terms (Jacob-André *baleine*). Translate it, or add it to
   the kept terms. Glossary pages are skipped (their headwords are kept on
   purpose); a long list (old weapon names) comes as one book-wide entry.
-- **Table:** table cells left in the original language.
+- **Table:** table cells left in the original language; a cell where the
+  same words repeat over and over (the OCR ran on); row numbers that break
+  their run ("243, 214, 245"); and, for a table printed across two facing
+  pages with its rows numbered on the left one, a right-hand page with more
+  or fewer rows than the left. Read the table on the scan, then rebuild it
+  with `table_from_scan.py` or write it in a page edit (III.5b).
 - **False friend:** a source word rendered by its English look-alike that
   means something else («ignorer» → "ignore" for "not know», «sensible» →
   "sensible" for "perceptible", «actuellement» → "actually", «soggezione» →
@@ -251,6 +256,15 @@ side-by-side PDF. What it checks:
   "(!)" or "(i)" for a note mark (1); a word still split at a line end
   ("supple- ness"). A line that is only "»" is a note: a ditto mark the
   book prints, or a stray.
+- **Note:** one of the book's own notes that nothing in the text calls: the
+  mark ("(1)", "¹", "*", "(a)") was lost in translation (the card says when
+  the source text has it), or the OCR missed or misread it. The mark is also
+  looked for in the page's tables, captions and other notes, and on the page
+  before and after, where a sentence split by the page break takes its mark
+  with it. A note still standing in the text; and a line filed as the rest
+  of the last page's note when that page has none (text taken for a note).
+  Check the scan: put the mark back with a `[[fix]]`, or, for a misread, an
+  `[[ocr_fix]]`; answer "fine as is" if the book prints none.
 - **Name:** a word one letter off the author's name in `meta.json`
   (author, title_full), or the same letters in odd case: "Mosiello" for
   Masiello, "JOLIVET" for Jollivet, "LeCuyer" for Lecuyer. Two letters off is
