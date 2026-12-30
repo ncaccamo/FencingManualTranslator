@@ -6,11 +6,37 @@ for page. Everything runs on local hardware, and no text is sent to a
 cloud service.
 
 This project is built for reading and research. It grew out of finding
-public-domain fencing manuals with no English translation available. Every
-translation is machine-made, but the prompting has been tailored to fencing
-terminology through many rounds of human review, and the layout engine
-handles the quirks of historical printing, from old-style page numbers to
-margin notes and engraved plates.
+public-domain fencing manuals with no English translation available.
+
+## More than a prompt
+
+Hand a scanned manual to a language model with "translate this to English"
+and the result reads well and is wrong in ways that are hard to see: a
+parry named for the wrong line, a dropped "not", a technical term given
+three different English names, footnotes run into the text, plates and page
+numbers gone. This project is the system built around the models to prevent
+that, or to catch it:
+
+- **A researched fencing vocabulary.** Over 400 glossary entries for French
+  and Italian record how each term is handled: translated, translated with a
+  footnote, or kept in the original.
+- **Terminology rules for each book.** Authors disagree about what words
+  mean, so each book can have its own glossary. It overrides the general
+  one, and the translation can be checked against it.
+- **Code that checks the model.** A page that loses a negation, swaps one
+  line of engagement for another, breaks a checked term rule or is left
+  partly in the original language is translated again. What still looks
+  doubtful is listed for a person to review.
+- **Over 390 regression tests.** Nearly all come from a fault found in a real
+  book, so a fix for one book cannot silently undo another.
+- **Failures studied, not just patched.** Dozens of OCR and translation
+  problems are [documented](docs/model-quirks.md) with their causes and fixes.
+- **A layout engine for old books.** It rebuilds running heads, page numbers,
+  margin notes, footnotes, tables, lesson dialogues and engraved plates.
+
+The models supply the reading and the first draft. The vocabulary, the
+rules, the checks and the page design come from many rounds of human review
+against the original pages.
 
 The output is not intended to replace translations by professional
 scholars. It fills gaps in the study of historical fencing manuals that
@@ -38,7 +64,7 @@ original wording of terms whose English is only an approximation.
 ## How it works
 
 The models read the page and draft the translation; the pipeline around
-them does most of the work.
+them does the rest.
 
 - **Layout first.** A layout detector locates text, figures, tables and
   margin notes before the vision model reads each page.
@@ -49,18 +75,21 @@ them does most of the work.
   glossary, since each fencing tradition has its own vocabulary; a new
   language starts by building one. Every term is translated, translated
   with the original in a footnote, or kept in italics as English fencing
-  literature keeps it. The lists come from surveying every term in the
-  corpus, with per-book entries where an author defines a word his own
-  way.
+  literature keeps it. Tests keep the glossary and the model's instructions
+  in agreement.
+- **Per-book rules.** Where an author uses a word his own way, the book's
+  settings file says so. In smallsword manuals, for instance, *épée* is
+  translated as "sword"; in 19th-century ones the word is kept.
+- **A reading guide for early books.** Books printed before 1800 get notes on
+  the constructions of the period that the model misreads.
 - **Checks after the model.** Code enforces the term policy, repairs known
-  model errors, and retries or flags any page left partly untranslated.
-- **Measured.** Output is scored against published sample human
-  translations; the translation model was chosen by a comparative test;
-  every fixed bug is a regression test, so a fix for one book cannot
-  silently break another.
-- **Review loop.** Reviewer decisions go in a per-book overrides file that
-  every later run re-applies, and only pages whose source text changed are
-  retranslated.
+  model errors, and retries a page that fails. A review report then gives
+  each remaining doubt by page, with the reason.
+- **Measured.** Output is scored against published human translations, and
+  the OCR and translation models were chosen by comparative tests ([evaluation](docs/evaluation-and-tuning.md)).
+- **Review loop.** An offline review page shows each doubtful passage for a
+  decision. Decisions go in a per-book file that every later run re-applies,
+  and only pages whose source text changed are retranslated.
 
 ![Pipeline overview](docs/img/pipeline.drawio.svg)
 
