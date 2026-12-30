@@ -702,7 +702,7 @@ def translate_figure_captions(folder: str, force: bool = False, scans=None) -> i
     # translated in this same pass
     ov = _overrides.load(Path(folder).name.replace("_translated", ""))
     _overrides.apply_captions(fig_map, ov)
-    set_en = {sc for sc, v in ov["pages"].items() if "caption_en" in v}
+    set_en = {sc for sc, v in ov["pages"].items() if "caption_en" in v or "captions_en" in v}
     scans = set(scans or ())
     n = failed = 0
     for key, figs in fig_map.items():

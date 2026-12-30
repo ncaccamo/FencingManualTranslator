@@ -397,7 +397,9 @@ centred, level with it, above the text (`_layout.picture_caption`).
   book that prints them so, a level-3 heading is set in bold, its number
   label («§ 4. —») in roman. A span's flag carries it (1 italic, 2 bold,
   3 both; `_face`). In such a book a «§ N. —» line is a heading even when
-  long or followed directly by its text.
+  long or followed directly by its text, and where the scan's text layer
+  placed the row (centred, indented, flush; not flush right: Masiello saber
+  § 34, § 42, Masiello 1887 § 26, § 165, 2026-12-29).
 
 - **A letter's opening page is not a title page** (`display_page`): a page
   with no printed folio and only short blocks is centred as a display
@@ -581,7 +583,19 @@ the rest of the code never thinks about page breaks:
      picture's caption; a page's one such picture goes where the line was
      (before the text, after it, or after the paragraph before it). The
      side-by-side keeps the line: it is that PDF's only copy of the caption.
-     Only when the source and the English have as many paragraphs.
+     Only when the source and the English have as many paragraphs. Of the
+     paragraphs that match, the closest is the caption, numbers counted on a
+     tie: a numbered heading over the picture that reads like it («§ 27. —
+     Molinello di testa a destra.» over «Molinello di testa a destra.»,
+     Masiello saber pdf 69) stays a heading (2026-12-29).
+     A caption the OCR also set as a margin note («⟦MARGIN: Fig. 17. —
+     Parry of terza.⟧», Tiboldi pdf 41; André pdf 27) or as a line «Fig. N.
+     — caption» is not drawn again in the English-only PDF
+     (`_render.drop_caption_copies`, 2026-12-29); a line that only reads like
+     a caption, without the figure label, stays (the book may print both).
+     A caption line removed from the English by a `[[fix]]` takes the
+     side-by-side's copy with it: set `[pages.N] caption` / `caption_en`
+     too (Masiello saber pdf 34-101).
      A caption a reviewer set (`[pages.N] caption`) that the English text
      does not carry is drawn in the side-by-side's English column above the
      text; a picture's alt text in the OCR («![caption](…)») does not count

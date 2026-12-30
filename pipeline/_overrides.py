@@ -61,6 +61,10 @@ continuation sheet, so it can't key anything durable.)
                          translates it.
         caption_en       your own English for that caption (optional; wins
                          over the model's translation)
+        captions         a page with several captioned pictures: a list, one
+                         caption per picture in reading order (instead of
+                         caption, which sets the first picture only)
+        captions_en      the English for each, same order (optional)
         figure           "plate" (default) or "inset": the kind of figure to
                          record when the OCR missed the figure altogether --
                          "inset" for a small picture on a text page
@@ -108,7 +112,7 @@ import re
 import tomllib
 
 _PAGE_KEYS = {"display", "columns", "page_number", "header", "retranslate", "note", "caption", "caption_en", "figure", "leave_out",
-              "picture_after", "head_is_title"}
+              "picture_after", "head_is_title", "captions", "captions_en"}
 _TOP_KEYS = {"book", "headers", "terms", "pages", "fix", "book_fix", "table_fix", "ocr_fix", "term_check"}
 _BOOK_KEYS = {"running_heads": bool, "final": bool, "paragraphs": str, "page_numbers": str,
               "bold_headings": bool, "text_size": (int, float), "chapter_summaries": str,
@@ -162,6 +166,11 @@ def load(stem: str, books_dir: str = "/data/books") -> dict:
                                      or (isinstance(v["leave_out"], str) and v["leave_out"].strip())):
             raise OverridesError(f"{p}: [pages.{k}] leave_out must be true, false, or what the "
                                  "page is (\"handwritten inscription\")")
+        for ck in ("captions", "captions_en"):
+            if ck in v and not (isinstance(v[ck], list) and v[ck] and all(isinstance(c, str) for c in v[ck])):
+                raise OverridesError(f"{p}: [pages.{k}] {ck} must be a list of strings, one per picture in reading order")
+        if ("captions" in v or "captions_en" in v) and ("caption" in v or "caption_en" in v):
+            raise OverridesError(f"{p}: [pages.{k}] use caption/caption_en or captions/captions_en, not both")
         if "display" in v and not isinstance(v["display"], bool):
             raise OverridesError(f"{p}: [pages.{k}] display must be true or false")
         if "columns" in v and (isinstance(v["columns"], bool) or v["columns"] not in (2, 3, 4)):
@@ -265,7 +274,27 @@ def apply_extraction(parsed: list, nums: list, ov: dict) -> list:
             parsed[i]["header"] = v["header"]
         if "caption" in v:
             set_caption(parsed[i].setdefault("figures", []), v["caption"], v.get("figure", "plate"))
+        if "captions" in v:
+            set_captions(parsed[i].setdefault("figures", []), v["captions"], v.get("figure", "plate"))
     return nums
+
+
+def set_captions(figs: list, captions: list, kind: str = "plate") -> bool:
+    """[pages.N] captions: a page with several captioned pictures, each its
+    own caption in reading order (Vauresmont pdf 57 «Veste.» / «Masque.»;
+    André pdf 379 «Fig. 43.» / «Fig. 44», 2026-12-29). Records are added
+    when step 1 recorded fewer. True if anything changed."""
+    changed = False
+    for j, c in enumerate(captions):
+        while len(figs) <= j:
+            figs.append({"kind": kind, "caption": ""})
+            changed = True
+        if figs[j].get("caption") != c:
+            figs[j]["caption"] = c
+            figs[j].pop("caption_en", None)
+            changed = True
+        figs[j]["decided"] = True
+    return changed
 
 
 def set_caption(figs: list, caption: str, kind: str = "plate") -> bool:
@@ -289,6 +318,19 @@ def apply_captions(fig_map: dict, ov: dict) -> tuple:
     translation of their caption)."""
     changed, need = 0, []
     for scan, v in sorted(ov["pages"].items()):
+        if "captions" in v or "captions_en" in v:
+            figs = fig_map.setdefault(str(scan - 1), [])
+            if "captions" in v and set_captions(figs, v["captions"], v.get("figure", "plate")):
+                changed += 1
+            for j, e in enumerate(v.get("captions_en", [])):
+                while len(figs) <= j:
+                    figs.append({"kind": "plate", "caption": ""})
+                if figs[j].get("caption_en") != e:
+                    figs[j]["caption_en"] = e
+                    changed += 1
+            if any(not f.get("caption_en") for f in figs[:len(v.get("captions", []))]):
+                need.append(scan)
+            continue
         if "caption" not in v and "caption_en" not in v:
             continue
         figs = fig_map.setdefault(str(scan - 1), [])

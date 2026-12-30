@@ -71,6 +71,8 @@ the header back into the text), then the PDFs.
 | `head_is_title = true` | the running head the OCR read is this page's chapter / section title: it goes into the text (and is translated); `false`: it is a running head. The review report asks ("title head" card) when step 1 can't tell; the review page writes the answer. | Marchionni scan 344 «SEZIONE SECONDA». |
 | `caption = "…"` | the printed caption of the page's plate or figure, corrected (source language). Step 2 translates it. | La Boëssière's engraved captions the OCR can't read. |
 | `caption_en = "…"` | your own English for that caption (wins over the model's) | |
+| `captions = ["…", "…"]` | a page with several captioned pictures: one caption per picture, in reading order (`caption` sets the first picture only). Not together with `caption` / `caption_en`. | Vauresmont scan 56 `["Veste.", "Masque."]`; André scan 378 `["Fig. 43.", "Fig. 44."]`. |
+| `captions_en = ["…", "…"]` | your own English for each, same order (optional) | |
 | `figure = "inset"` | only if the OCR missed the figure entirely: `"plate"` (default) or `"inset"` (a small picture on a text page) | |
 | `retranslate = true` | retranslate this page with `2_translate.py --pages <stem>` (once per version of its source text, so the flag can stay) | |
 | `leave_out = true` or `leave_out = "<what the page is>"` | the page is not the book's text (a bookplate, a library stamp, a digitiser's notice, a handwritten inscription): its English is left out of both PDFs. The side-by-side shows the scan with "[<what the page is>, not translated]" -- give the description, e.g. `leave_out = "handwritten inscription"` (Gomard pdf 8); `true` alone labels it "[library / digitiser notice, not translated]". `translation.txt` is untouched, so removing the setting brings it back | Masiello scan 2 (the library bookplate); Prévost-Jollivet scan 1 (Google's notice). A page that mixes such text with the book's own: `[[fix]]` the lines out instead. |
@@ -402,7 +404,7 @@ III.5a). The original is kept in `books/_alt/`.
 | A table cell's English is wrong (one fix covers every page with the same cell) | `[[table_fix]]` |
 | A paragraph or page needs rewriting, or a line is missing | `edit_page.py` (`<stem>.edits/`) |
 | A page's translation is poor and a retranslation may fix it | `2_translate.py --pages <stem> N` or `[pages.N] retranslate` |
-| A plate caption is misread | `[pages.N] caption` (+ `caption_en`) |
+| A plate caption is misread | `[pages.N] caption` (+ `caption_en`); two or more captioned pictures on the page: `captions` (+ `captions_en`) |
 | A page is a bookplate, a library label, a digitiser's notice or a handwritten inscription | `[pages.N] leave_out = "<what it is>"` |
 | Plates are sideways | `<stem>.rotate` |
 | A border or shadow is transcribed as text | `<stem>.crop` (before the first run) |

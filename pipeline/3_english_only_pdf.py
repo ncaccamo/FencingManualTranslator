@@ -1115,6 +1115,12 @@ for folder in [_books.folder_of(n) for n in _books.select(sys.argv[1:],
                         body_ = re.sub(r"(?im)^[ \t]*(?:<i>)?(fig(?:ure|\.)?\s*\d+[a-z]?)\.?(?:</i>)?[ \t]*$",
                                        lambda m_: "" if re.sub(r"\s+", " ", m_.group(1)).lower() in used else m_.group(0), body_)
                         tr = re.sub(r"\n{3,}", "\n\n", body_).strip() + (("\n\n" + sepn_ + notes_) if sepn_ else "")
+                # a caption the OCR also set as a margin note or a «Fig. N. — …»
+                # line: drawn once, under its picture (Tiboldi pdf 41, André pdf 27)
+                if placements and not caption_only_page:
+                    _lab = {}
+                    tr = _render.drop_caption_copies(tr, [c for _, c in placements], _lab)
+                    placements = [(b_, _lab.get(k_, c_)) for k_, (b_, c_) in enumerate(placements)]
                 if is_empty and not placements:
                     continue  # a blank leaf, a cover or an endpaper
 

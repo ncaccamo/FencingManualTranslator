@@ -20,6 +20,7 @@ runs twice for the same scan: {"model": <rev>, "pages": {idx: {"w", "h",
 """
 import json
 import re
+import unicodedata
 import os
 import statistics
 
@@ -849,13 +850,23 @@ def caption_paras(tr_body, src_body, src_page, folder, i, boxes):
                and c[3] >= cb[3] + 0.015]
         below = band(cb[3] + 0.0001, max(c[3] for c in big) + 0.005) if big else ""
         whole = band(cb[1] - 0.012, max(c[3] for c in big) + 0.005) if big else ""
+        # the closest paragraph, not the first close enough: a numbered heading
+        # over the picture can read like its caption («§ 27. — Molinello di
+        # testa a destra.» over the caption «Molinello di testa a destra.»,
+        # Masiello 1902 saber pdf 69, 71, 72, 97; 2026-12-29)
+        best = None
+        # ties (the comparison keeps letters only, so «§ 27. —» drops out):
+        # the paragraph closest with its numbers kept
+        raw = lambda t: re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", re.sub(r"<[^>]+>", "", t or "").lower()))
+        printed_raw = raw(" ".join(t for x0, y, t, x1 in lines if cb[1] - 0.012 <= y / H <= cb[3]))
         for j, q in enumerate(sp):
             nq = _textlayer.norm(q)
             if len(nq) < 4 or not short(j) or j in used:
                 continue
             # exact, or a letter or two misread in a longer one («Blengiui»,
             # Blengini pdf 57)
-            if nq == printed or len(nq) >= 10 and SequenceMatcher(None, nq, printed).ratio() >= 0.9:
+            r = 2.0 if nq == printed else (SequenceMatcher(None, nq, printed).ratio() if len(nq) >= 10 else 0.0)
+            if r >= 0.9:
                 js = [j]
                 if below and j + 1 < len(sp) and short(j + 1) and j + 1 not in used:
                     nxt = _textlayer.norm(sp[j + 1])
@@ -865,12 +876,15 @@ def caption_paras(tr_body, src_body, src_page, folder, i, boxes):
                             and SequenceMatcher(None, nxt, below).ratio() >= 0.8:
                         js.append(j + 1)
             elif whole and len(nq) >= 12 and SequenceMatcher(None, nq, whole).ratio() >= 0.85:
-                js = [j]                  # both lines one paragraph (pdf 49, 50, 57)
+                r, js = SequenceMatcher(None, nq, whole).ratio(), [j]   # both lines one paragraph (pdf 49, 50, 57)
             else:
                 continue
-            out[k] = tuple(js)
-            used.update(js)
-            break
+            r = (r, SequenceMatcher(None, raw(q), printed_raw).ratio())
+            if best is None or r > best[0]:
+                best = (r, js)
+        if best:
+            out[k] = tuple(best[1])
+            used.update(best[1])
     return out
 
 

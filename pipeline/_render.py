@@ -1331,8 +1331,10 @@ def _layout_paras(text, width, size, style, centre=False, toc=None, cont=False, 
         # a book that sets its numbered sections «§ 4. — Title.» in bold: such a
         # line is a heading even when long or with the text right under it
         # (Masiello 1887 «§ 54. — Straight feint on the outside, ...» was set
-        # as running text, between headings centred in bold)
-        if (not is_head and BOLD_SECTIONS and not brace and not forced
+        # as running text, between headings centred in bold) -- also where
+        # the text layer placed the row (indent, flush, centre: Masiello 1902
+        # saber § 34, § 42, § 150; Masiello 1887 § 26, § 41, § 165; 2026-12-29)
+        if (not is_head and BOLD_SECTIONS and not brace and forced != "right"
                 and re.match(r"§\s*\d+[.°]?\s*[—–-]\s*\S", plain) and len(plain.split()) <= 30
                 and not _LEADERS.search(plain)):
             is_head = True
@@ -1689,6 +1691,50 @@ def drop_margin_echoes(text):
             continue
         out.append(l)
     return "\n".join(out)
+
+
+def drop_caption_copies(text, captions, labelled=None):
+    """A picture's caption the OCR also set in the page's text, as a margin
+    note or as a line of its own, in the English-only PDF where the caption
+    is drawn under its picture (2026-12-29): «⟦MARGIN: Fig. 17. — Parry of
+    terza.⟧» and the line «Fig. 16. — Parry of quarta.» beside pictures
+    captioned "Parry of terza." / "Parry of quarta." (Tiboldi pdf 41);
+    «⟦MARGIN: Fig. 4. — Mr. Camille Prévost. — Position of the lunge.⟧»
+    under that caption (André pdf 27). A margin note goes when it is a
+    drawn caption, with or without its figure label; a line of the text only
+    when it opens with a figure label and the rest is a drawn caption -- a
+    heading that reads like a caption stays (the book may print both).
+    `labelled` (a dict), when given, gets {caption index: the copy} where
+    the copy has the figure label the drawn caption lacks: the printed
+    caption, label and case as the book sets them («Fig. 6. — The
+    engagement. Engagement in quarte (1).» over step 1's «The engagement.
+    engagement in quarte (1).», André pdf 31)."""
+    plain = lambda t: re.sub(r"[\W_]+", " ", re.sub(r"<[^>]+>", "", t or "")).strip().lower()
+    label = re.compile(r"^fig(?:ure|ura)?\s*\d+[a-z]?\s+")
+    caps = [plain(c) if c and len(plain(c)) >= 6 else None for c in captions]
+    if not any(caps) or not text:
+        return text
+    body, sep, notes = text.partition("___FOOTNOTES___")
+
+    def copy(line):
+        m = _MARGIN_RE.match(line)
+        t = plain(m.group(1) if m else line)
+        if not t or len(t.split()) > 25:
+            return False
+        bare = label.sub("", t)
+        for k, c in enumerate(caps):
+            if c and ((m and t == c) or (bare != t and bare == c)):
+                if labelled is not None and bare != t and not label.match(c) and k not in labelled:
+                    labelled[k] = (m.group(1) if m else line).strip()
+                return True
+        return False
+
+    lines = body.split("\n")
+    kept = [l for l in lines if not copy(l)]
+    if len(kept) == len(lines):
+        return text
+    tail = body[len(body.rstrip("\n")):]          # the line break before the notes marker
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip("\n") + tail + sep + notes
 
 
 _LINE_QUOTE = re.compile(r"^(\s*)(?:«|•)\s*")

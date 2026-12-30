@@ -7331,5 +7331,112 @@ def test_distinct_figures_drops_copies_of_one_record():
     assert D(d) == d
     assert D([{"caption": ""}, {"caption": ""}]) == [{"caption": ""}, {"caption": ""}]
 
+
+def test_bold_section_heading_where_the_text_layer_placed_the_row():
+    """2026-12-29: in a bold_headings book a «§ N. — Title.» line the scan's
+    text layer placed (centre, indent, flush) was set as plain running text
+    (Masiello 1902 saber § 34, § 42, § 150; Masiello 1887 § 26, § 41, § 165).
+    It is a heading like the unplaced ones; a row set flush right is not."""
+    import importlib
+    sys.path.insert(0, str(_PIPELINE))
+    try:
+        import pymupdf  # noqa: F401
+    except ImportError:
+        return
+    R = importlib.import_module("_render")
+    body = "\nThe lunge is executed in one tempo from the guard, extending the arm."
+    try:
+        R.BOLD_SECTIONS = True
+        for mark in ("\x07", "\x03", "\x04"):
+            out = [ln for ln in R.layout(mark + "§ 34. — Lunge with the drive of the left foot back." + body,
+                                         400, 10, paras="indented", centre=True) if not ln.gap]
+            assert out[0].spans[-1][1] & 2, mark                          # bold title
+            assert not any(i & 2 for _, i in out[-1].spans)              # its text: roman
+    finally:
+        R.BOLD_SECTIONS = False
+
+
+def test_caption_match_takes_the_closest_paragraph():
+    """2026-12-29: the § heading over a picture read like its caption
+    («§ 27. — Molinello di testa a destra.» over «Molinello di testa a
+    destra.», Masiello 1902 saber pdf 69) and, coming first, was taken for
+    it: the heading was drawn as the caption and the caption line stayed in
+    the text. The closest paragraph is the caption."""
+    import json, tempfile, os
+    sys.path.insert(0, str(_PIPELINE))
+    try:
+        import pymupdf as fitz
+    except ImportError:
+        return
+    import _layout
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(f"{d}/intermediate")
+        boxes = [["picture", 0.96, [0.25, 0.46, 0.79, 0.72]], ["caption", 0.8, [0.35, 0.73, 0.57, 0.74]]]
+        json.dump({"pages": {"0": {"boxes": boxes}}}, open(f"{d}/intermediate/layout.json", "w"))
+        doc = fitz.open()
+        pg = doc.new_page(width=400, height=1000)
+        pg.insert_text((90, 360), "§ 27. — Molinello di testa a destra.", fontsize=9)
+        pg.insert_text((140, 737), "Molinello di testa a destra.", fontsize=9)
+        src = ("§ 27. — Molinello di testa a destra.\n\nDalla parata di quarta in due tempi:\n\n"
+               "![Molinello di testa a destra](x.png)\n\nMolinello di testa a destra.\n\n1.º si aumenterà la supinazione.")
+        en = ("§ 27. — <i>Molinello</i> of the head to the right.\n\nFrom the parry of quarta in two tempi:\n\n"
+              "<i>Molinello</i> of the head to the right.\n\n1.º the supination will be increased.")
+        assert _layout.caption_paras(en, src, pg, d, 0, [boxes[0][2]]) == {0: (2,)}
+
+
+def test_caption_copies_in_margin_notes_and_label_lines_go():
+    """2026-12-29: a picture's caption the OCR also set as a margin note or a
+    «Fig. N. — …» line was drawn again beside the caption under the picture
+    (Tiboldi pdf 41, André pdf 27). A heading that only reads like a caption
+    stays: the book may print both."""
+    import importlib
+    sys.path.insert(0, str(_PIPELINE))
+    try:
+        import pymupdf  # noqa: F401
+    except ImportError:
+        return
+    R = importlib.import_module("_render")
+    t = ("⟦MARGIN: Fig. 17. — Parry of <i>terza</i>.⟧\n\n⟦MARGIN: Fig. 16. — Parry of <i>quarta</i>.⟧\n\n"
+         "65. — REQUIREMENTS.\n\nFor the parry …\n\nFig. 16. — Parry of <i>quarta</i>.\n\n"
+         "Fig. 17. — Parry of <i>terza</i>.\n___FOOTNOTES___\n(1) A note.")
+    assert R.drop_caption_copies(t, ["Parry of <i>terza</i>.", "Parry of <i>quarta</i>."]) == \
+        "65. — REQUIREMENTS.\n\nFor the parry …\n___FOOTNOTES___\n(1) A note."
+    a = "⟦MARGIN: Fig. 4. — Mr. Camille Prévost. — Position of the lunge.⟧\n\nTo break ground"
+    assert R.drop_caption_copies(a, ["Fig. 4. — Mr. Camille Prévost. — Position of the lunge."]) == "To break ground"
+    h = "The Guard.\n\nOne stands thus."
+    assert R.drop_caption_copies(h, ["The Guard."]) == h
+    assert R.drop_caption_copies(t, []) == t
+    # the copy with the figure label is the printed caption: it replaces
+    # step 1's unlabelled one (André pdf 31)
+    lab = {}
+    e = "Text.\n\nFig. 6. — The engagement. Engagement in quarte (1).\n\nMore."
+    assert R.drop_caption_copies(e, ["The engagement. engagement in quarte (1)."], lab) == "Text.\n\nMore."
+    assert lab == {0: "Fig. 6. — The engagement. Engagement in quarte (1)."}
+    lab = {}
+    R.drop_caption_copies(t, ["Parry of <i>quarta</i>.", "Parry of <i>terza</i>."], lab)
+    assert lab == {0: "Fig. 16. — Parry of <i>quarta</i>.", 1: "Fig. 17. — Parry of <i>terza</i>."}
+
+
+def test_page_with_two_captioned_pictures_takes_a_caption_list():
+    """2026-12-29: [pages.N] caption sets the page's first picture only, so a
+    page with two captioned pictures printed the second wrong (Vauresmont
+    pdf 57: the mask under "Jacket. Mask."; André pdf 379: Fig. 44 without
+    its label). [pages.N] captions / captions_en set each picture in reading
+    order; records are added when step 1 recorded fewer."""
+    sys.path.insert(0, str(_PIPELINE))
+    import _overrides as O
+    fm = {"55": [{"kind": "inset", "caption": "Veste.", "decided": True, "caption_en": "Jacket."},
+                 {"kind": "plate", "caption": "Veste. Masque.", "caption_en": "Jacket. Mask."}],
+          "377": []}
+    ov = {"pages": {56: {"captions": ["Veste.", "Masque."], "captions_en": ["Jacket.", "Mask."]},
+                    378: {"captions": ["Fig. 43.", "Fig. 44."]}}}
+    changed, need = O.apply_captions(fm, ov)
+    assert [f["caption"] for f in fm["55"]] == ["Veste.", "Masque."]
+    assert [f["caption_en"] for f in fm["55"]] == ["Jacket.", "Mask."]
+    assert all(f["decided"] for f in fm["55"] + fm["377"])
+    assert [f["caption"] for f in fm["377"]] == ["Fig. 43.", "Fig. 44."]
+    assert need == [378]            # no English given: step 2 translates them
+    assert O.apply_captions(fm, {"pages": {56: ov["pages"][56]}}) == (0, [])
+
 if __name__ == "__main__":
     sys.exit(_run_plain())
