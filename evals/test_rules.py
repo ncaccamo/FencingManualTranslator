@@ -5818,6 +5818,11 @@ def test_pictures_file_adds_a_picture_the_detector_missed():
         assert _layout.pictures(f, 162) == [(0.07, 0.28, 0.88, 0.35)]
         assert _layout.pictures(f, 161) == []
         assert _layout.picture_rules(f) == (False, {(4, 0)})
+        # "drop: 5" is the whole page: left out even when the OCR recorded a plate
+        # on it (the plate behind showing through a blank leaf: Robaglia pdf 81-99);
+        # "drop: 5.1" is one picture of it, and leaves the page's plate alone
+        assert _layout.page_dropped({(4, 0)}, 4) and not _layout.page_dropped({(4, 0)}, 5)
+        assert not _layout.page_dropped({(4, 1)}, 4)
         # a hand box replaces the detector's box it mostly covers (Gomard pdf 347)
         import json as _json
         _json.dump({"pages": {"7": {"boxes": [["picture", 0.9, [0.12, 0.05, 0.82, 0.99]]]}}},

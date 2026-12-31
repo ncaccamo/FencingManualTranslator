@@ -318,6 +318,17 @@ the operator's business and is not tracked here.)
    - An overrides rewrite on 2026-12-24 (fort/force pass) dropped Edom's
      nine `[pages.N]` caption blocks; restored from `.prefort`. Other
      books' backups checked: no other loss.
+18. **Pictures the English-only PDF leaves out without a word (2026-12-30).**
+   On a page with more than 20 words of English, step 3 draws a detected
+   picture only from a score of 0.8; line drawings, folded plates and pairs
+   of small figures are often rated 0.55-0.79 (Girard, Lambertini,
+   Spinnewyn-Manoury, Tiboldi, André). A survey of every detected box
+   against what step 3 draws found them across the books; each now has an `add:` line in
+   `.pictures`. A lower limit is not the answer: at 0.55 it also takes in
+   library stamps, ornament bands, decorated capitals and blocks of text
+   (many times more boxes than real pictures). Open: a review-report check
+   that lists such a box, once it can tell those apart. Until then, look
+   through a new book's plates against its English-only PDF.
 
 ## Not yet tested
 

@@ -922,8 +922,13 @@ for folder in [_books.folder_of(n) for n in _books.select(sys.argv[1:],
         if body_is_table and src_page is not None and not placements:
             placements.append((None, "[table — reproduced from the original]"))
 
-        if is_empty and not placements:
-            continue  # genuinely blank sheet
+        if is_empty and (not placements or _layout.page_dropped(DECOR_DROP, i)):
+            # a blank sheet, or a page without text that the book's .pictures
+            # drops whole -- also when the OCR recorded a plate there: the
+            # plate on the leaf behind showing through (Robaglia pdf 87, 89)
+            if placements:
+                DECOR_LOG.append((i, 1, (0.0, 0.0, 1.0, 1.0), False, True))
+            continue
 
         # The layout detector's picture boxes (2026-11-04): the VLM and the
         # density profiler miss line engravings and pages of several figures

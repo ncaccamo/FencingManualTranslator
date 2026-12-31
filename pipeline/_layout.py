@@ -974,3 +974,11 @@ def picture_rules(folder: str):
                 for x in range(int(a), int(b or a) + 1):
                     drop.add((x - 1, int(k) if k else 0))
     return off, drop
+
+
+def page_dropped(drop: set, i: int) -> bool:
+    """Does "drop: N" in the .pictures file name the whole page (0-based i),
+    not one picture of it ("drop: N.2")? Such a page with no text is left out
+    of the English-only PDF even when the OCR recorded a plate on it: the
+    plate of the next leaf showing through (Robaglia pdf 87, 89)."""
+    return (i, 0) in drop
