@@ -1027,10 +1027,11 @@ page-number step rightly distrusts a value that breaks the sequence, works
 out the right one, and then hides it, because it can't tell "printed but
 misread" from "not printed" (and the same pages carry printer's gathering
 marks "1", "6" the OCR also reports).
-**Open:** neither the layout detector (~75% recall on known folios, false
-hits on unnumbered pages) nor the scan's text layer (~35%) settles it.
-Planned: an OCR read of just the top and bottom strip of each uncertain
-page (`docs/STATUS.md`, page numbers).
+**Fix (2026-10-09):** neither the layout detector (~75% recall on known
+folios, false hits on unnumbered pages) nor the scan's text layer (~35%)
+settles it. `read_folios.py` has the OCR model read only the margins of each
+uncertain page, and the number is shown when a margin names exactly it
+(`docs/STATUS.md`, page numbers).
 
 ### 1.12 Paragraph indents, inconsistently (2026-09-30)
 

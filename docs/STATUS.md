@@ -135,43 +135,28 @@ the operator's business and is not tracked here.)
    definitions. Book-independent, unlike the dropped per-use notes
    (model-quirks 2.8).
 2. **English-only PDF — resumed 2026-11-04.** Pictures, captions, notes
-   across page breaks and decorations were reworked after an agent review
-   of seven books (`docs/pdf-layout.md`, step 3). Fixed since (2026-11-06/07,
-   general rules): a footnote's further paragraphs printed as body text; a
-   caption also printed as a line of text; library and digitiser pages
-   (`[pages.N] leave_out`); tables skipped at a sheet's foot or left out
-   when the OCR could not read them; passages set in two columns (lesson
-   tables) drawn as tables at the printed widths; sideways plates turned
-   upright. Fixed 2026-12-29: a page with two captioned pictures takes `[pages.N] captions` (one per picture, Vauresmont pdf 57, André pdf 379); a numbered heading over a picture that
-   reads like its caption («§ 27. — Molinello …» over «Molinello …»,
-   Masiello saber) is no longer taken for it (the closest paragraph is the
-   caption); a caption the OCR also set as a margin note or a «Fig. N. —»
-   line is drawn once (Tiboldi, André). Still open: a running head or
-   section title can otherwise be taken for a plate caption; a figure label the OCR split from its picture ("Fig." /
-   "50") stays in the text when no bare label is read from the scan; a
-   stray offset print read as text; a table too big for the side-by-side's
-   column is skipped there (Bruno's synoptic tables); a row of a lesson
-   table the OCR set as one line joined by "|" (Masiello 1887 § 55: an
-   `[[ocr_fix]]` splits it, and the table is then rebuilt from the scan).
-   Step 1 sometimes records one picture twice in `figures.json` (André
-   scans 26 and 377, Vauresmont 115, Barbasetti 87, Marchionni 86): both
-   PDFs now print one record per picture (`_render.distinct_figures`,
-   2026-12-29: same caption but for case and punctuation, or an undecided
-   copy of a decided caption); the caption repeated as a text line is still
-   a book data fix (`[[fix]]`). Other picture faults are book data fixes
-   today (`[[fix]]`, `[[ocr_fix]]`, `[pages.N] caption`, `.pictures`) until a second book shows the same
-   failure (`.pictures add:` for a picture the detector missed or boxed
-   badly; `[pages.N] picture_after` for its place in the text). Tables
-   the OCR model damaged (rows lost, merged or shifted) on a scan with a
-   text layer and printed column rules are rebuilt from the scan with
-   `pipeline/table_from_scan.py` where it can check its result (Masiello
-   1887); the others still need a reading by hand or a better local OCR.
-   Consider decoupling the
-   English-only renderer from code shared with the side-by-side, so fixes
-   to one stop regressing the other. Content
-   difference: book titles in bibliographies are translated, which suits
-   the side-by-side (the original is on the facing scan); English-only
-   should keep them in the original language.
+   across page breaks and decorations were reworked after an agent
+   review of seven books (`docs/pdf-layout.md`, step 3). What was fixed
+   since is described there. Still open: a running head or section title
+   can otherwise be taken for a plate caption; a figure label the OCR
+   split from its picture ("Fig." / "50") stays in the text when no bare
+   label is read from the scan; a stray offset print read as text; a row
+   of a lesson table the OCR set as one line joined by "|" (Masiello
+   1887 § 55: an `[[ocr_fix]]` splits it, and the table is then rebuilt
+   from the scan). Other picture faults are book data fixes today
+   (`[[fix]]`, `[[ocr_fix]]`, `[pages.N] caption`, `.pictures`) until a
+   second book shows the same failure (`.pictures add:` for a picture
+   the detector missed or boxed badly; `[pages.N] picture_after` for its
+   place in the text). Tables the OCR model damaged (rows lost, merged
+   or shifted) on a scan with a text layer and printed column rules are
+   rebuilt from the scan with `pipeline/table_from_scan.py` where it can
+   check its result (Masiello 1887); the others still need a reading by
+   hand or a better local OCR. Consider decoupling the English-only
+   renderer from code shared with the side-by-side, so fixes to one stop
+   regressing the other. Content difference: book titles in
+   bibliographies are translated, which suits the side-by-side (the
+   original is on the facing scan); English-only should keep them in the
+   original language.
 3. **Heading hierarchy — done for parts, chapters and bold sections.**
    Parts and chapters are set larger, by their wording; section titles a
    book prints in bold are bold by a per-book setting, `[book]
@@ -209,7 +194,7 @@ the operator's business and is not tracked here.)
    `docs/evaluation-and-tuning.md` §4a.
 8. **Term-table checks — a first few in step 2 (2026-11-12).** The
    tables can check a page after translation (a forbidden form present, a
-   kept term missing); 26 entries are switched on (`check = "retry"`),
+   kept term missing); 29 entries are switched on (`check = "retry"`),
    the ones that fired on no page a reviewer had passed. Scored against the fixes already made
    (`evals/glossary_score.py`) they would have flagged about one fix in
    six; a check on a bare ordinary word ("time", "game") fires too often
@@ -234,57 +219,33 @@ the operator's business and is not tracked here.)
    the end of the previous page's note sat ahead of the body text, and the
    translation then dropped the paragraph). One case so far, fixed by a
    page edit; the join code is the cause.
-11. **The review report's consistency check counts a printed speaker label
-   as different wording** ("MAESTRO — Parries *terza*" against "Parries
-   *terza*"). It should ignore a leading MAESTRO / ALLIEVO / STUDENT label;
-   such items are answered "fine" by hand today.
-12. **Italian rules the model still breaks, no code check yet:** Maestro
+11. **Italian rules the model still breaks, no code check yet:** Maestro
    lines in the present where the book prints the future (tense follows the
-   print, 2026-11-12); ordinals «1ª … 8ª» as "1st … 8th" (rule 3: *prima*
-   … *ottava*); «tempi» as "tempos"; «quarta bassa» as "low *quarta*";
-   «maestro» as "master". Fixed per book today; a term-table check or a
-   repair would cover the next Italian book.
-13. **Pages that may be cut off without a record.** French pages over about
-   250 words translated between 2026-10-19 and the page prompt (2026-11-12)
-   can be cut short; the review report lists a cut-off only for pages
-   translated since. Check a book's long pages before its release.
-   Checked 2026-11-23 on the release books: no page whose English
-   (notes and tables included) is much shorter than its source or stops
-   before the source's last sentence. Still to check per book before release
-   for any other book translated in that window.
-14. **Not built:** the one page model (note area and labels: its own
+   print, 2026-11-12); ordinals «1ª … 8ª» as "1st … 8th" (the term table has
+   the rule, `line-numerals`, without a check); «quarta bassa» as "low
+   *quarta*". Fixed per book today; a term-table check or a repair would
+   cover the next Italian book. (Counted «tempi» and «maestro» have their
+   table entries since.)
+12. **Not built:** the one page model (note area and labels: its own
    session, starting with a `scripts/dry_run.py` survey of what a
    note-aware sentence join would move in every book); reason / scope
    fields on fixes.
-15. **Section breaks marked with space only are not found by the code.**
+13. **Section breaks marked with space only are not found by the code.**
    `[[BREAK]]` / `[[RULE]]` draw them (2026-11-16), but each is written by a
    `[[fix]]`. A text-layer gap of ~2 lines between paragraphs finds them in
    Jacob-André, where they are common, and in other books mostly finds the
    space before headings, footnotes and spaced paragraph styles. A detector
    needs the book's own paragraph gap as the baseline, and a heading test
    on the line after the gap.
-16. **Library stamps are left out by hand.** Owner, 2026-11-16: library
+14. **Library stamps are left out by hand.** Owner, 2026-11-16: library
    stamps and stickers are left out, as library text is. The decoration
    sheet (`decoration_sheet.py` -> `.pictures` drop) does it per book. No
    detector yet: the stamps are greyscale like the print (Gomard), and some
    sit on a picture (Kirchhoffer pdf 103's vignette, so the stamp stays).
    A stamp printed in every copy of a page across a book (same size, same
    ink) is a likely signal.
-17. **Found in the 2026-12-25 report triage (data fixes for now).**
-   Fixed in code since (cards gen-report-false-alarms, gen-step1-code-fixes;
-   each with a frozen test): step 1 keeps a contents line with a dot
-   leader that looked like a leaked head + page number (Robaglia,
-   Vigeant), blanks the "Gallica" logo and English "LIBRARY" stamps as
-   running heads, and renders a page whose 300 dpi image would be under
-   1000 px at the model's full size (Marchionni-Errichetti, before its
-   re-OCR). The review report no longer lists: a caption already printed
-   as a line of the page text; a lost title a `[[fix]]` put back; a
-   glossary in capitals (Prévost 1886); a term item the current English no
-   longer breaks; a word the author names or glosses ("called
-   <i>spaccata</i>", "<i>Frase</i> (phrase)"); a plate label carried by
-   its caption setting; a "stop-hit" that renders the page's «coup
-   d'arrêt»; a note opening with an ellipsis. The drill examples say
-   "Break ground." The per-book patches stay. Still open:
+15. **Found in the 2026-12-25 report triage (data fixes for now).**
+   Each is patched per book; a code rule is open:
    - A library stamp of one copy (Lyon, Danet 19 pages; Naples, Florio) or a
      half-title read as the running head: Spinnewyn-Manoury, Vauresmont,
      Baudry, Grisier (half-titles shown as "[Empty page]" under a head).
@@ -312,13 +273,7 @@ the operator's business and is not tracked here.)
    - Step 2's caption English lower-cases names and sentence starts
      ("Scuola c. a. blengini", "fig. n. 4"): Blengini, Dubois pdf 117, 126,
      133, 170, 176. Fixed by `caption_en`.
-   - Plates whose caption is a line of page text and that have no figure
-     record (Cordelois pdf 59, 63, 93, 97, 106, 119): the English-only PDF
-     probably leaves the plate out; a caption setting would print it twice.
-   - An overrides rewrite on 2026-12-24 (fort/force pass) dropped Edom's
-     nine `[pages.N]` caption blocks; restored from `.prefort`. Other
-     books' backups checked: no other loss.
-18. **Pictures the English-only PDF leaves out without a word (2026-12-30).**
+16. **Pictures the English-only PDF leaves out without a word (2026-12-30).**
    On a page with more than 20 words of English, step 3 draws a detected
    picture only from a score of 0.8; line drawings, folded plates and pairs
    of small figures are often rated 0.55-0.79 (Girard, Lambertini,
@@ -329,15 +284,15 @@ the operator's business and is not tracked here.)
    (many times more boxes than real pictures). Open: a review-report check
    that lists such a box, once it can tell those apart. Until then, look
    through a new book's plates against its English-only PDF.
+   Two more things to look at there: a sideways plate the detector misses or
+   turns wrongly (`.rotate`, `none:` for one that is upright), and the blank
+   back of a plate printed as a picture (`.pictures drop:`).
 
 ## Not yet tested
 
 - The local-mode launch of the 46-layer Qwen3.8 split under Linux (all
   Qwen3.8 runs so far were remote).
 - NVIDIA GPUs (`docs/remote-gpu.md` §5 outlines both routes).
-- How many mid-book plates the OCR model under-reports. Sideways plates are
-  found without a `.rotate` file now (`_layout.sideways_plates`), but a few
-  are missed (Edom, Descalzi 109, Tiboldi 41: list them in `.rotate`).
 - Paragraph alignment on a patchy scan text layer: below `ALIGN_MIN_RATE`
   the side-by-side falls back to plain flow for the whole book.
 
@@ -386,7 +341,7 @@ the operator's business and is not tracked here.)
 
 - **Space-only section breaks and library stamps are marked by hand**
   (2026-11-16): dry runs of a detector for each were wrong more often than
-  right outside one book (open items 15-16).
+  right outside one book (open items 13-14).
 - **Stamps on a picture stay** (Kirchhoffer pdf 103, Masiello's plates):
   the stamp shares the picture's ink colour; whitening it would damage the
   engraving. Labels engraved on a plate stay inside its crop (owner,

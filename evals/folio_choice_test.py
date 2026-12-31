@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Nicholas A. Caccamo
 """Test: can a choice question confirm a hidden page number better than the
 open margin read (read_folios.py), without inventing numbers on pages that
-print none? (docs/STATUS.md open item 8.) Runs in the container.
+print none? (docs/STATUS.md, page numbers.) Runs in the container.
 
     python3 /data/evals/folio_choice_test.py sample [--n 100]   CPU
         picks hidden ("[n]") pages across all books, roman front matter
