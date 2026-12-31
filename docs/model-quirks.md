@@ -1969,8 +1969,8 @@ marker is retried).
 ### 2.20 Rules for a few pages, missed on those pages (2026-10-13)
 
 Rule 7b (a book's own glossary keeps each headword in the original, then the
-English in parentheses) and rule 0's line on book titles (translated, then
-the original in square brackets) were followed on some pages and not others:
+English in parentheses) and rule 0's line on book titles (at that time:
+translated, then the original in square brackets) were followed on some pages and not others:
 one glossary page right, the next all English; a bibliography with no
 original titles at all. A rule that applies to a handful of pages, read on
 every page, is easy for the model to pass over.
@@ -1985,8 +1985,11 @@ what it still leaves out:
   alphabetical list of names has no definitions. English and source lines are
   paired one for one, and an English headword becomes "<i>Haut</i> (high)".
 - **bibliography**: most lines end in a year. Entries are paired by their
-  years; the original title (before ", par …") goes in brackets after the
-  English one (before ", by …").
+  years; the original title (before ", par …") goes in front, in italics,
+  and the English one (before ", by …") after it in parentheses. Since
+  2026-12-31; a title cited in the text is put in the same order
+  (`titles_original_first`), and the term passes stay out of it
+  (`mask_titles`: "Traité d'Fencing").
 
 A page whose lines don't pair up is left as the model gave it. Separately, a
 "French in the original" note after a quotation still in French (no English
@@ -2214,6 +2217,63 @@ English has one negation more.
 wariness example, and «ne … que» / «non … che» → "only", never
 "not … but", "no … but" or "cannot but". The release books were fixed by
 `[[fix]]`. The negation check is now part of every release book's review.
+
+### 2.31 Small rules the code now holds (2026-12-31)
+
+- **Captions lost their capitals** ("Mr. louis Mérignac", "Scuola c. a.
+  blengini", "Fig. 2. — manner of holding"). The cause was the code, not the
+  model: `match_case()` lowered every word of a sentence-case caption that
+  the source did not print in all capitals. It now lowers only when the
+  English has more capitals than the source, and never a name or initial the
+  source prints, the word after a stop, dash or bracket, or a word English
+  always capitalises. Caption segments between dashes are matched one by one.
+- **"<i>quarta</i> bassa"** left in the Italian order -> "low <i>quarta</i>"
+  (`_tx_terms._LOW_HIGH`).
+- **"attacked in 4th"** for «di 4ª»: the `line-numerals` entry is checked
+  after translation. A numbered part, plate or lesson is left alone.
+- **An Italian page in the future put in the present**: a page with three
+  futures or more whose English has under half of them is retried
+  (`_tx_checks.future_lost`). Futures after «se» / «quando» and dovrà, potrà,
+  bisognerà, avrà don't count: English has the present, must or can there.
+- **Notes left raw on a page kept after three failed tries**: the kept page
+  now goes through the same note handling as an accepted one.
+
+### 2.32 Text lost between the head and the page (2026-12-31)
+
+218 running heads had been corrected by hand in 34 books. Re-deriving the
+books without those corrections showed a few causes, mostly ours, and with the
+rules below 177 of them come out right without help. The same runs showed
+text that was in no translation, in books already reviewed.
+
+- **A chapter's numeral taken for a page number.** «CHAPITRE IV» lost its "IV"
+  and then took the spelling of the book's «CHAPITRE V» (André, 40 pages):
+  `_read_head_text`. The other way round, «III» over «PREMIÈRES ARMES» given as
+  the page number (Vigeant, Cloutier) goes back over the title:
+  `chapter_numerals`.
+- **The number's box read instead of the head's** (271 readings;
+  `_margins.head_boxes` takes the widest on the line), and pages where the OCR
+  said "none" under a clear head box never read again.
+- **Readings of the wrong page** after pages were put into a scan: a reading
+  whose box is not on its page is dropped and read again.
+- **A title filed as the head** («Enveloppement», «§. 11.», half-titles):
+  `settle_disputed_heads`, and in a book of capital heads `title_head_verdicts`.
+- **The first line of the text run into the head** («L'ART donner de préférence
+  …», Danet; the English sentence before it stopped in the air):
+  `split_head_and_text`; further lines of the HEADER field go to the text.
+- **A word broken over the page, joined to the wrong half**: "Scien-" +
+  "benchè". When that makes no word of the book's and a line further down
+  does, the note's sentence is taken back whole (`dehyphenate_across_pages`).
+
+### 2.33 Quoted sentences left in Latin or French (2026-12-31)
+
+Rule 0 of the prompt asks for every quotation in English; a whole paragraph
+left is retried, but a quoted sentence inside an English paragraph passed every
+check (Florio needed twelve page edits). `quotations_left` finds it and
+`translate_quotations_left` asks for that sentence alone, with the passage
+around it: without the passage «missio ad victos, rudis ad victores» became
+"the roar is against the victors". On 34 quotations the French was right and
+about one Latin sentence in four wrong, so `quotations.json` keeps each pair
+and the review report lists the Latin ones.
 
 ## Part 3 — shared / architectural
 

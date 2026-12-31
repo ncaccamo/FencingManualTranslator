@@ -53,12 +53,12 @@ from _ocr_folios import (
     apply_folio_witness, reconcile_page_numbers, strip_fieldless_folio, text_layer_folio_bands,
 )
 from _ocr_heads import (
-    apply_read_heads, head_stops, known_headmatter, leaked_top_header, reconcile_headers,
-    salvage_leaked_folio_header, settle_disputed_heads, title_heads_to_body, strip_leaked_headmatter,
+    apply_read_heads, chapter_numerals, head_stops, known_headmatter, leaked_top_header, reconcile_headers,
+    salvage_leaked_folio_header, settle_disputed_heads, split_head_and_text, title_heads_to_body, strip_leaked_headmatter,
     tail_catchwords,
 )
 from _ocr_parse import _norm_head, collapse_runs, has_page_number_field, parse_vlm_response
-from _ocr_text import dehyphenate_across_pages, join_split_sentences
+from _ocr_text import dehyphenate_across_pages, join_split_notes, join_split_sentences
 
 VLM_MODEL_PATH = os.environ.get("VLM_MODEL_PATH", "/models/allenai_olmOCR-2-7B-1025-Q6_K.gguf")
 VLM_MMPROJ_PATH = os.environ.get("VLM_MMPROJ_PATH", "")
@@ -581,12 +581,15 @@ def main():
             parsed = [parse_vlm_response(p) for p in extracted_pages]
             postprocess_parsed_pages(parsed)
             # running heads read from the page where the OCR reply left the field out
+            _read = {}
             try:
+                import _layout
                 import _margins
                 _read = _margins.read_heads(work_dir, ocr_pdf_path)
-                apply_read_heads(parsed, extracted_pages, _read)
+                apply_read_heads(parsed, extracted_pages, {} if _layout.no_running_heads(work_dir) else _read)
             except Exception as e:
                 print(f"⚠ running heads not read ({type(e).__name__}: {e})")
+            split_head_and_text(parsed)
             _known_heads = known_headmatter(parsed)
             _catch = tail_catchwords(parsed)
             # pages the layout detector is sure print no running head: no body
@@ -598,6 +601,9 @@ def main():
             except Exception as e:
                 print(f"⚠ layout not used for running heads ({type(e).__name__}: {e})")
                 _no_head, _disputed = set(), set()
+            # ... and those the reviewer says print none: a title lifted there
+            # would be lost with the head (André 9 «AVANT-PROPOS»)
+            _no_head |= {n - 1 for n, v in _overrides.load(stem)["pages"].items() if v.get("header") == ""}
             for i, p in enumerate(parsed):
                 if i in _no_head:
                     p["body"] = strip_fieldless_folio(p["body"], extracted_pages[i])
@@ -610,7 +616,12 @@ def main():
                 p["body"] = strip_leaked_headmatter(p["body"], _known_heads, own, _catch)
             _fold_caption_only_body(parsed)
             fold_caption_header_into_figure(parsed)
-            _no_head |= settle_disputed_heads(parsed, _disputed)
+            _no_head |= settle_disputed_heads(
+                parsed, _disputed, {n - 1 for n, v in _overrides.load(stem)["pages"].items() if v.get("header")})
+            try:
+                _no_head |= _margins.number_only_pages(work_dir, _read)
+            except Exception as e:
+                print(f"⚠ page-number boxes not used ({type(e).__name__}: {e})")
             reconcile_headers(parsed, _no_head)
             # a chapter title the OCR filed as the running head (or that the lift
             # above put there) goes into the text; a head the reviewer set stays
@@ -621,12 +632,14 @@ def main():
                                  any_line=_layout.no_running_heads(work_dir))
             with open(os.path.join(int_dir, "title_heads.json"), "w", encoding="utf-8") as fh:
                 json.dump(sorted(_moved), fh)       # for the review report's layout check
+            chapter_numerals(parsed)        # «III» read as the page number
             head_stops(parsed)              # a head's printed stop on every page
             try:
                 import _margins
                 _margins.apply_to_book(work_dir, parsed)
             except Exception as e:
                 print(f"⚠ margin notes not inserted ({type(e).__name__}: {e})")
+            join_split_notes(parsed)
             join_split_sentences(parsed, frozenset(_moved))
             _is_plate = [any(f.get("kind") == "plate" for f in (p.get("figures") or []))
                          or is_plate_leaf(p.get("body"))

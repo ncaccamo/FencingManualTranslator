@@ -7,6 +7,8 @@ alternating heads, and the book-wide reconciliation (reconcile_headers)."""
 import re
 from collections import Counter
 
+from _margins import number_only
+from _ocr_folios import _roman_to_int
 from _ocr_parse import _norm_head, has_header_field
 
 
@@ -272,6 +274,27 @@ def known_headmatter(parsed: list) -> set:
             if p.get("header") and _key(p["header"]) in confirmed}
 
 
+# the word a numbered head starts with: the numeral after it is the head's own
+_NUMBERED = re.compile(r"(?i)^\s*(?:chap\w*|cap\w*|part\w*|le[çc]on|lezione|section|sezione|"
+                       r"art\w*|titre|titolo|livre|libro)\b\.?\s+(\S+?)\.?\s*$")
+
+
+def _numerals(s: str) -> list:
+    return re.findall(r"\b(?:\d+|[ivxlcdm]+)\b", s.lower())
+
+
+def _read_head_text(text: str) -> str:
+    """A read head without the page number beside it. The numeral of a
+    numbered head stays: «CHAPITRE IV» lost it as a roman page number and
+    then took the spelling of the book's «CHAPITRE V» (André, 2026-12-31);
+    its «II» read as «11» is put back."""
+    m = _NUMBERED.match(text)
+    if m:
+        return re.sub(r"\b1+(?=\.?\s*$)", lambda n: "I" * len(n[0]), text) if set(m[1]) == {"1"} else text
+    return re.sub(r"^\s*(?:\d+|[ivxlcdmj]+\.?)\s+|\s+(?:\d+|[ivxlcdmj]+\.?)\s*$", "",
+                  text, flags=re.I).strip()
+
+
 def apply_read_heads(parsed: list, raw_pages: list, read: dict) -> int:
     """Running heads read straight from the layout detector's box
     (intermediate/heads.json, _margins.read_heads) stand in for the HEADER
@@ -293,35 +316,70 @@ def apply_read_heads(parsed: list, raw_pages: list, read: dict) -> int:
         h = (p.get("header") or "").strip()
         if h and has_header_field(raw):
             spellings.setdefault(_norm_head(h), Counter())[h] += 1
+    # the readings count too: the crop shows the stop and the accents the
+    # whole-page OCR drops (Jacob «TROISIÈME LEÇON.», André «TABLE DES MATIÈRES»)
+    for v in read.values():
+        t = _read_head_text((v.get("text") or "").strip())
+        if t and not number_only(t):
+            spellings.setdefault(_norm_head(t), Counter())[t] += 1
     # the most common spelling of each head (LaMarche prints "L'ÉPÉE" once, on
     # the title page, and "L'Épée." on every page after)
     native = {k: c.most_common(1)[0][0] for k, c in spellings.items()}
     n = 0
     for i, (p, raw) in enumerate(zip(parsed, raw_pages)):
         v = read.get(str(i))
-        if not v or has_header_field(raw) or (p.get("header") or "").strip():
+        own = (p.get("header") or "").strip()
+        if not v or (own and not number_only(own)):
             continue
         text = (v.get("text") or "").strip()
         if re.match(r"(?i)^\s*(?:pl(?:anche)?\b\.?|planche)", text):
             continue                                   # a plate label, not a running head
-        text = re.sub(r"^\s*(?:\d+|[ivxlcdmj]+\.?)\s+|\s+(?:\d+|[ivxlcdmj]+\.?)\s*$", "",
-                      text, flags=re.I).strip()
-        if not text or re.fullmatch(r"[\W\d]*(?:[ivxlcdmj]+)?[\W\d]*", text, re.I):
+        if number_only(text):
             continue                                   # only the page number
-        key = _norm_head(text)
-        # the OCR did read the head, as the body's first line: the usual
-        # promotion (leaked_top_header) moves it up -- setting it here would
-        # leave the line in the body too (Jacob 111, LaMarche 30, Baudry 26)
-        top = [l.strip() for l in (p.get("body") or "").split("\n") if l.strip()][:2]
-        nodigits = lambda t: re.sub(r"[^a-z]", "", _norm_head(t))       # letters only
-        if any(nodigits(l) == nodigits(text) for l in top):   # "26: INTRODUCTION." (Gomard 42)
+        text = _read_head_text(text)
+        if number_only(text):
             continue
-        if key in native:
-            text = native[key]                        # the book's own spelling
-        elif native:
-            close = difflib.get_close_matches(key, list(native), n=1, cutoff=0.85)
-            if close:
-                text = native[close[0]]
+        # "none" from the OCR stands against a single word no other page has as
+        # its head (a page number read as «ZBZ», «SCHILDTEN»: Lafaugère 372, 374)
+        words = re.findall(r"[^\W\d_]{2,}", text)
+        if has_header_field(raw) and (len(words) < 2 or re.search(r"\d", text)) and not any(
+                sum(c.values()) > (k == _norm_head(text)) and _same_head(k, text) for k, c in spellings.items()):
+            continue
+        numbered = _NUMBERED.match(text)
+        if numbered and re.fullmatch(r"[IVXLC]{4,}", numbered[1]) and re.search(r"(.)\1{3}", numbered[1]):
+            continue                                   # «CHAPITRE XIIII»: misread (André 159)
+        key = _norm_head(text)
+        # the OCR did read the head, as the body's first line (Jacob 111,
+        # LaMarche 30, "26: INTRODUCTION." Gomard 42): that line is taken out.
+        # The usual promotion (leaked_top_header) leaves it where a chapter
+        # title follows it (Danet 261 «DES ARMES.» / «CHAPITRE V.»). Only
+        # where a page just before carries the head: on a section's first page
+        # the line is its title (André 9 «AVANT-PROPOS», LaMarche 22)
+        lines = (p.get("body") or "").split("\n")
+        full = [k for k, l in enumerate(lines) if l.strip()][:2]
+        nodigits = lambda t: re.sub(r"[^a-z]", "", _norm_head(t))       # letters only
+        runs = any(_same_head(text, q.get("header") or "") for q in parsed[max(0, i - 4):i])
+        if runs and len(full) > 1 and nodigits(lines[full[0]]) == nodigits(text):
+            p["body"] = "\n".join(lines[full[0] + 1:]).lstrip("\n")
+        elif any(nodigits(lines[k]) == nodigits(text) for k in full):
+            continue
+        # the book's own spelling: the same head's, or that of one printed far
+        # more often that this nearly matches («BÉFLEXIONS SUR LES ARMES.»,
+        # which the OCR also misread once: Grisier 423; «MASIETTO»). «CHAPITRE
+        # IV» is no misreading of «CHAPITRE V» (André, 40 pages)
+        times = sum(spellings.get(key, {}).values()) - 1       # besides this reading
+        close = [k for k in difflib.get_close_matches(key, list(native), n=5, cutoff=0.85)
+                 if k != key and _numerals(k) == _numerals(key)
+                 and _in_capitals(native[k]) == _in_capitals(text)
+                 and sum(spellings[k].values()) >= 10 * times]
+        if close:
+            text = native[max(close, key=lambda k: sum(spellings[k].values()))]
+        elif times:
+            # in the letters the reading shows: a title the OCR filed as the
+            # head in small letters opens the chapter whose head is in
+            # capitals (Edom «Enveloppement» / «ENVELOPPEMENT»)
+            same = {t: c for t, c in spellings[key].items() if _in_capitals(t) == _in_capitals(text)}
+            text = max(same, key=same.get)
         p["header"] = text
         n += 1
     return n
@@ -338,6 +396,11 @@ _TITLE_HEAD = re.compile(
 def _title_key(s: str) -> str:
     """Letters only, lower case, no accents: «CHAPITRE IX.» == «Chapitre IX»."""
     return " ".join(re.sub(r"[^a-z]+", " ", _norm_head(s.split("\t", 1)[0])).split())
+
+
+def _in_capitals(h: str) -> bool:
+    letters = [c for c in h if c.isalpha()]
+    return sum(c.isupper() for c in letters) >= 0.5 * len(letters)
 
 
 def title_head_verdicts(heads: list, bodies: list, any_line: bool = False) -> dict:
@@ -375,12 +438,29 @@ def title_head_verdicts(heads: list, bodies: list, any_line: bool = False) -> di
     keys = [_title_key(h or "") for h in heads]
     count = Counter(k for k, h in zip(keys, heads) if (h or "").strip())
     out = {}
+    # a book that sets its running heads in capitals: one head in small
+    # letters, of two words or more, is a title (Cloutier's chapters, André
+    # 215 «Du Vice-Président.», Danet 47, Saint-Martin's coups)
+    shown = [h.strip() for h in heads if (h or "").strip()]
+    capitals = len(shown) >= 20 and sum(_in_capitals(h) for h in shown) >= 0.9 * len(shown)
     for i, h in enumerate(heads):
         h = (h or "").strip()
-        titled = len(keys[i].replace(" ", "")) >= 4 if any_line else _TITLE_HEAD.match(h)
-        if not h or not titled or count[keys[i]] > 1:
+        titled = len(keys[i].replace(" ", "")) >= 4 if any_line else (
+            _TITLE_HEAD.match(h) or capitals and not _in_capitals(h) and len(keys[i].split()) >= 2
+            and not re.match(r"(?i)\s*(?:fig|pl)\b", h))
+        # «CHAPITRE III.» of the first part and of the second: two titles, not
+        # a head on two pages (Grisier 145, 566)
+        # (the next eight pages that carry a head: Masiello 1887 has a dozen
+        # plates between two «PARTE TERZA»)
+        apart = _TITLE_HEAD.match(h) and keys[i] not in (
+            [k for k in keys[:i] if k][-8:] + [k for k in keys[i + 1:] if k][:8])
+        if not h or not titled or (count[keys[i]] > 1 and not apart):
             continue
-        if any(_title_key(line) == keys[i]
+        # a misreading of the book's head («néflexions sur les armes.», Grisier 407)
+        small = not any_line and not _TITLE_HEAD.match(h)
+        if small and any(_same_head(h, k) for k in set(shown) if k != h):
+            continue
+        if not small and any(_title_key(line) == keys[i]
                for j in range(max(0, i - 4), i)
                for line in [l for l in (bodies[j] or "").strip().split("\n") if l.strip()][:2]):
             continue                                       # "opener"
@@ -427,7 +507,72 @@ def title_heads_to_body(parsed: list, decided: dict = None, skip=frozenset(), an
     return done
 
 
-def settle_disputed_heads(parsed: list, disputed: set) -> set:
+def _same_head(a: str, b: str) -> bool:
+    """The same running head, or the same section's: the left part of a
+    two-part head («SABRE⇥GARDES DIFFÉRENTES» among «SABRE»), a misreading of
+    it («(Segue Quadro Quadro Sinottico)» among «(Segue Quarto …)»)."""
+    import difflib
+    def same(x, y):
+        return bool(x and y) and (x == y or difflib.SequenceMatcher(None, x, y).ratio() >= 0.85)
+    return same(_title_key(a), _title_key(b)) or same(*(_title_key(x.replace("\t", " ")) for x in (a, b)))
+
+
+def split_head_and_text(parsed: list) -> int:
+    """The OCR ran the page's first line into the running head: «L'ART donner
+    de préférence à la précédente le titre de …» (Danet 130, 218, 248; the
+    line was then in no translation), «PARTE QUARTA III. — Azioni composte»
+    (Masiello 1887 720, a table's title). A head five pages or more carry on
+    its own keeps its words; the rest, where it has words in small letters,
+    goes to the top of the text. Returns the pages changed."""
+    count = Counter((p.get("header") or "").strip() for p in parsed)
+    roots = sorted((h for h, c in count.items() if h and c >= 5 and "\t" not in h and _in_capitals(h)),
+                   key=len, reverse=True)
+    n = 0
+    for p in parsed:
+        head = re.sub(r"\s+", " ", (p.get("header") or "").strip())
+        root = next((r for r in roots if head.startswith(r.rstrip(".") + " ")), None)
+        rest = head[len(root.rstrip(".")):].strip() if root else ""
+        if not re.search(r"\b[a-zà-ÿ]{3,}", rest) or _in_capitals(rest):
+            continue
+        body = (p.get("body") or "").strip()
+        body = "" if body.lower() == "none" else body
+        if not _title_key(body[:len(rest) + 20]).startswith(_title_key(rest)):   # read twice (Danet 260)
+            # a line of running text goes on in the next one
+            p["body"] = rest + ("\n" if rest[:1].islower() else "\n\n") + body
+        p["header"] = root
+        n += 1
+    return n
+
+
+def chapter_numerals(parsed: list) -> int:
+    """A chapter's numeral the OCR gave as the page number: «III» over
+    «PREMIÈRES ARMES» (Vigeant, 12 chapters; Cloutier's ten) was in no
+    translation. A page with no running head that opens with a title, whose
+    roman "page number" fits no page beside it (Girard scan 8 prints its page
+    1 as «I»), gets it back over the title. Not where the title has its
+    number («CAPITOLO IX.», Marchionni 206). Returns the pages changed."""
+    n = 0
+    for i, p in enumerate(parsed):
+        num = (p.get("page_raw") or "").strip().rstrip(".")
+        body = (p.get("body") or "").strip()
+        if not re.fullmatch(r"[IVXLC]+", num) or (p.get("header") or "").strip() or not body:
+            continue
+        tops = [l.strip() for l in body.split("\n") if l.strip()][:3]
+        if len(tops) < 2 or not (_in_capitals(tops[0]) or p.get("_moved_title")) or len(tops[0].split()) > 14:
+            continue
+        if any(_NUMBERED.match(t) for t in tops) or num in " ".join(tops).replace(".", " ").split():
+            continue
+        beside = [(j - i, (parsed[j].get("page_raw") or "").strip())
+                  for j in range(max(0, i - 3), min(len(parsed), i + 4)) if j != i]
+        if not any(v.isdigit() for _, v in beside) or any(
+                v.isdigit() and int(v) - d == _roman_to_int(num) for d, v in beside):
+            continue
+        p["body"], p["page_raw"] = f"{num}\n\n{body}", ""
+        n += 1
+    return n
+
+
+def settle_disputed_heads(parsed: list, disputed: set, skip: set = frozenset()) -> set:
     """The OCR reported a running head the layout detector doesn't see
     (`disputed`). In these books a section's running head starts on its
     SECOND page; the first page prints the section's title in the text. So:
@@ -445,9 +590,34 @@ def settle_disputed_heads(parsed: list, disputed: set) -> set:
     for i in sorted(disputed):
         p = parsed[i]
         head = (p.get("header") or "").strip()
-        if not head or "\t" in head:
+        if not head or i in skip:
             continue
         body = (p.get("body") or "").strip()
+        body = "" if body.lower() == "none" else body
+        near = [(parsed[j].get("header") or "") for j in (i - 2, i - 1, i + 1, i + 2) if 0 <= j < len(parsed)]
+        # alone: no page nearby carries it -- or only as the running head in
+        # capitals of the chapter this title in small letters opens (Cloutier
+        # «Calamité nécessaire.» / «CALAMITÉ NÉCESSAIRE»)
+        alone = not any(_same_head(head, h) for h in near) or (
+            not head.isupper() and not any(_same_head(head, h) for h in near[:2 if i > 1 else i])
+            and all(h.isupper() for h in near if _same_head(head, h)))
+        title = "\n".join(t.strip() for t in head.split("\t") if t.strip())
+        if not body and not p.get("figures"):
+            p["body"], p["header"], p["_title_leaf"] = title, "", True
+            done.add(i)
+            continue
+        if "\t" in head and not (alone and body):
+            continue
+        if alone and body:
+            tops = [l for l in body.split("\n") if l.strip()][:4]
+            full = lambda t: _title_key(t.replace("\n", " ")) or _norm_head(t)      # «§. 12.» has no letters
+            if not any(full(" ".join(tops[a:b])) == full(title)
+                       for a in range(len(tops[:2])) for b in range(a + 1, len(tops) + 1)):
+                body = f"{title}\n\n{body}"
+            p["body"] = body
+            p["header"], p["_moved_title"] = "", True
+            done.add(i)
+            continue
         first = body.split("\n", 1)[0].strip()
         if _n(first) == _n(head):
             p["header"] = ""
@@ -877,3 +1047,52 @@ def head_stops(parsed: list) -> int:
             n += 1
     return n
 
+
+def _letters_apart(a: str, b: str) -> int:
+    """Letters to change, add or drop to turn a into b."""
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+def misread_heads(heads: dict, text: str) -> dict:
+    """{misread running head: the head it stands for}: "FERDINANDO MASIEMLO"
+    -> "FERDINANDO MASIELLO", "LA SCHERMA DI FIORETTIO" -> "… FIORETTO".
+    `heads` is {head: pages it is on}, `text` the book's own words: its body
+    text and its title and author (meta.json).
+
+    How often a head was read proves nothing (Barbasetti: "BARBASSETTI" on
+    63 pages, right on 11), so the book's text decides: the misread head has
+    a word that stands nowhere in the book, and one or two letters away is a
+    head all of whose words do. Heads of which both are known words are two
+    heads ("QUARTO" / "QUINTO"), and so are heads with different numbers. A
+    short unknown word is no evidence: one of five letters or more, or the
+    pieces of a split one ("MASI ELLIO")."""
+    words = lambda h: re.findall(r"[^\W\d_]+", h.upper())
+    known = set(words(text))
+    numeral = re.compile(r"[IVXLCDM]+")
+    unknown = {h: [w for w in words(h) if w not in known and not numeral.fullmatch(w)] for h in heads}
+    bare = {h: "".join(words(h)) for h in heads}
+    nums = {h: re.findall(r"\d+", h) + [w for w in words(h) if numeral.fullmatch(w)] for h in heads}
+    out = {}
+    typed = lambda h: h.replace("\u2019", "'")
+    for h in heads:
+        # one head read with either apostrophe (André: "MANUEL D’ESCRIME")
+        same = [c for c in heads if c != h and typed(c) == typed(h) and (heads[c], c) > (heads[h], h)]
+        if same:
+            out[h] = max(same, key=lambda c: (heads[c], c))
+            continue
+        if sum(map(len, unknown[h])) < 5:
+            continue
+        near = [(d, -heads[c], c) for c in heads
+                if c != h and not unknown[c] and nums[c] == nums[h] and len(bare[c]) >= 8
+                and ("\t" in c) == ("\t" in h) and abs(len(bare[c]) - len(bare[h])) <= 2
+                for d in [_letters_apart(bare[c], bare[h])] if 0 < d <= 2]
+        if near:
+            out[h] = min(near)[2]
+    # a misread head may itself point at the rarer apostrophe
+    return {h: out.get(c, c) for h, c in out.items()}

@@ -946,6 +946,41 @@ def added_pictures(folder: str) -> dict:
     return out
 
 
+def pictures_in_doubt(folder: str, i: int, text: str, recorded: bool) -> list:
+    """Detected pictures step 3 does not draw but may well be figures:
+    [(box, score)] on a page with text of its own. The limit for drawing one
+    there is 0.8, and line drawings, folded plates and pairs of small figures
+    are often rated 0.4-0.79. A lower limit is no answer: most boxes down
+    there are stamps, ornament bands, endpapers and blocks of text. Listed
+    is a box with no text in it that has a printed caption by it, or a
+    "Fig. 3" in the page's text; or a large one on a page of few words.
+    `text`: the page's OCR text; `recorded`: step 1 recorded a figure.
+
+    Measured 2026-12-31 on 36 books against the 23 pages whose missing
+    picture had been found by eye: 18 listed, and nine other pages (one of
+    them a real miss)."""
+    words = len(re.findall(r"[^\W\d_]+", text))
+    if words < 15 or "<table" in text or page_dropped(picture_rules(folder)[1], i):
+        return []
+    page = (_lay(folder) or {"pages": {}})["pages"].get(str(i)) or {}
+    boxes = page.get("boxes", [])
+    area = lambda b: (b[2] - b[0]) * (b[3] - b[1])
+    drawn = pictures(folder, i, 0.6 if recorded or words <= 20 else 0.8) + added_pictures(folder).get(i, [])
+    running = [b[2] for b in boxes if b[0] in ("text", "list_item", "footnote") and b[1] >= 0.5]
+    label = re.search(r"(?im)^\W*(?:fig|pl|planche|tav|figura|figure)\b|\bfig\. ?\d", text)
+    out = []
+    for b in pictures(folder, i, 0.4):
+        a = area(b)
+        if a > 0.8 or any(_overlap(b, o) > 0.3 * min(a, area(o)) for o in drawn):
+            continue
+        score = max((q[1] for q in boxes if q[0] == "picture" and _overlap(b, q[2]) > 0.8 * a), default=0)
+        inside = sum(_overlap(b, t) for t in running) / a
+        if (inside < 0.15 and a >= 0.03 and words < 400 and (label or picture_captioned(folder, i, b))) \
+                or (inside < 0.25 and a >= 0.15 and words <= 80 and score >= 0.5):
+            out.append((b, score))
+    return out
+
+
 def picture_rules(folder: str):
     """books/<stem>.pictures -> (decoration_off, drop). Decorative pictures
     (no caption, no figure record) are drawn in the English-only PDF unless

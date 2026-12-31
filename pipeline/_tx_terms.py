@@ -128,7 +128,32 @@ def apply_always_translate(text: str) -> str:
                 return g
             return match_word_case(r, g)
         text = re.sub(r"\b" + pat + r"\b", _sub, text, flags=re.IGNORECASE)
-    return _phrase_repairs(text)
+    return _phrase_repairs(_LOW_HIGH.sub(_low_high, text))
+
+
+# «quarta bassa», «prima alta»: the line name is kept, the adjective is English
+# and stands before it -> "low <i>quarta</i>" (prompt rule 2). The model left the
+# Italian order and word on many pages (Masiello, Blengini, Bruno). Not inside
+# Italian that is quoted ("di quarta bassa").
+_LINE_IT = r"(?P<n{0}>prima|seconda|terza|quarta|quinta|sesta|settima|ottava)"
+_LOW_HIGH = re.compile(
+    r"(?<!\bdi )(?<!\bla )(?<!\be )(?<!\bo )(?:"
+    + r"<i>" + _LINE_IT.format(1) + r"</i>\s+(?P<a1>bassa|alta)\b"
+    + r"|(?P<i2><i>)?" + _LINE_IT.format(2) + r"\s+(?P<a2>bassa|alta)\b(?P<e2></i>)?"
+    + r"|\b(?P<a3>bassa|alta)\s+<i>" + _LINE_IT.format(3) + r"</i>)", re.I)
+
+
+def _low_high(m) -> str:
+    if (m.group("i2") is None) != (m.group("e2") is None):
+        return m.group(0)                       # italics that run on: not this phrase alone
+    name = m.group("n1") or m.group("n2") or m.group("n3")
+    adj = "low" if (m.group("a1") or m.group("a2") or m.group("a3")).lower() == "bassa" else "high"
+    if name.isupper():
+        adj = adj.upper()
+    elif name[0].isupper() and re.search(r"(?:^|\n|[.!?—–]\s)\s*$", m.string[:m.start()]):
+        adj, name = adj.capitalize(), name.lower()
+    plain = m.group("n2") and not m.group("i2")
+    return f"{adj} {name}" if plain else f"{adj} <i>{name}</i>"
 
 
 # Free-standing repairs for known phrasings of the old 7B model that _ALWAYS_TRANSLATE's

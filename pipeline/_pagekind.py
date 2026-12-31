@@ -13,7 +13,9 @@ kind of page it has, and code completes what it still leaves out.
 
   book_page_kinds(pages)  -> {index: "glossary" | "bibliography"}
   complete_glossary(en, src)      headword kept: "<i>Haut</i> (high). — …"
-  complete_bibliography(en, src)  title followed by "[original title]"
+  complete_bibliography(en, src)  "<i>original title</i> (its English)"
+  titles_original_first(en, src)  the same order for a title cited in the text
+  mask_titles / unmask_titles     keep the term passes out of an original title
 
 A glossary is a run of pages whose entries ("Haut. — Expression …",
 "Caver; c'est …", "Sauter, se dit …") have their headwords in alphabetical
@@ -136,9 +138,9 @@ INSTRUCTION = {
         "\"<i>Haut</i> (high). — Expression used …\", \"<i>Caver</i> (to angle); this is …\". "
         "A kept term (rule 2) is not repeated: \"<i>Remise</i>. — …\"."),
     "bibliography": (
-        "THIS PAGE IS A BIBLIOGRAPHY (rule 0). Translate each book title, then give the "
-        "original title in square brackets, then the rest of the entry translated: "
-        "\"The Art of Arms Simplified [L'art des armes simplifié], by J. Olivier. Paris, 1771.\""),
+        "THIS PAGE IS A BIBLIOGRAPHY (rule 0). Give each title in the original, in <i>…</i>, "
+        "then its English in parentheses, then the rest of the entry translated: "
+        "\"<i>L'art des armes simplifié</i> (The Art of Arms Simplified), by J. Olivier. Paris, 1771.\""),
 }
 
 
@@ -244,11 +246,86 @@ def _entries(lines: list) -> list:
     return out
 
 
+_TITLE = r"(?:(?!</?i>)[^\n\[\]]){3,400}?"
+_ITALIC_TITLE = re.compile(rf"<i>(?P<a>{_TITLE})</i>(?P<q>[”\"]?) \[(?:<i>)?(?P<b>{_TITLE})(?:</i>)?\]")
+_QUOTED_TITLE = re.compile(r"(?P<o>[“\"])(?P<a>[^“”\"\n\[\]]{3,400}?) \[(?:<i>)?(?P<b>" + _TITLE + r")(?:</i>)?\](?P<q>[”\"])")
+
+
+def _is_title(s: str) -> bool:
+    """Two words or more, with a capital: a title, not a word discussed as
+    a word ("<i>ferrailleur</i> [brawler]")."""
+    return len(re.findall(r"[^\W\d_]+", s)) >= 2 and bool(re.search(r"[A-ZÀ-Ý]", s))
+
+
+def _title(orig: str, english: str, before: str, quote: str = "") -> str:
+    """"<i>original</i> (English)"; square brackets inside parentheses."""
+    line = before[before.rfind("\n") + 1:]
+    a, b = "[]" if line.count("(") > line.count(")") else "()"
+    orig, english = (re.sub(r"^<i>([^<]*)</i>$", r"\1", x.strip()) for x in (orig, english))
+    out = f"<i>{orig}</i>{quote}"
+    return out if _plain(orig) == _plain(english) else f"{out} {a}{english}{b}"
+
+
+def titles_original_first(en: str, src: str) -> str:
+    """A cited title in the order the owner chose (2026-12-31): the original
+    first, its English in parentheses. The model learned the other order from
+    the English it has seen ("<i>Broken Foils</i> [Fleurets rompus]") and
+    mixes the two. Turned round only where one half is printed on the page and
+    the other is not; a title without italics or quotation marks round it has
+    no sure beginning and is left alone."""
+    page = _plain(src)
+
+    def turn(m):
+        a, b = m.group("a").strip(), m.group("b").strip()
+        in_a, in_b = _plain(a) in page, _plain(b) in page
+        if in_a and in_b and _plain(a) == _plain(b) and _is_title(a):
+            orig, english = b, a
+        elif in_b and not in_a and _is_title(b):
+            orig, english = b, a
+        elif in_a and not in_b and _is_title(a):
+            orig, english = a, b
+        else:
+            return m.group(0)
+        o = m.groupdict().get("o") or ""
+        return o + _title(orig, english, m.string[:m.start()], m.group("q"))
+
+    def nested(m):                      # "(<i>title</i> (its English), 1601)"
+        line = m.string[m.string.rfind("\n", 0, m.start()) + 1:m.start()]
+        if line.count("(") <= line.count(")") or not _is_title(m.group(1)) or _plain(m.group(1)) not in page:
+            return m.group(0)
+        return f"<i>{m.group(1)}</i>{m.group(2)} [{m.group(3)}]"
+    en = _QUOTED_TITLE.sub(turn, _ITALIC_TITLE.sub(turn, en))
+    return re.sub(rf"<i>({_TITLE})</i>([”\"]?) \(([^()\n]{{3,400}})\)", nested, en)
+
+
+_MASKABLE = re.compile(r"<i>((?:(?!</?i>)[^\n]){3,400}?)</i>(?=[”\"]? [(\[][^\W\d_a-zà-ÿ])")
+
+
+def mask_titles(text: str, src: str) -> tuple:
+    """Hide the original titles from the term passes, which otherwise rewrite
+    the French inside them ("Traité d'Fencing", Joseph-Renaud pdf 36). A
+    title is italic, printed on the page, and followed by its English, which
+    opens with a capital; the same title alone later on the page goes with
+    it. unmask_titles() puts them back."""
+    page = _plain(src)
+    saved = sorted({m.group(0) for m in _MASKABLE.finditer(text)
+                    if _is_title(m.group(1)) and _plain(m.group(1)) in page}, key=len, reverse=True)
+    for n, t in enumerate(saved):
+        text = text.replace(t, f"\x02\x02{n}\x02\x02")
+    return text, saved
+
+
+def unmask_titles(text: str, saved: list) -> str:
+    return re.sub(r"\x02\x02(\d+)\x02\x02", lambda m: saved[int(m.group(1))], text)
+
+
 def complete_bibliography(en: str, src: str) -> str:
-    """Give each bibliography title its original in square brackets when the
-    translation left it out. Entries are paired by the year that ends them
-    (same years, same order, or the page is left as it is); the title is
-    what comes before the author (", par …" / ", by …")."""
+    """Give each bibliography title in the original, with its English in
+    parentheses after it, when the translation has the English alone or the
+    English first ("The Art of Arms [L'Art des armes], by …"). Entries are
+    paired by the year that ends them (same years, same order, or the page
+    is left as it is); the title is what comes before the author (", par …"
+    / ", by …")."""
     s_entries = _entries(list(enumerate(_lines(src))))
     e_all = en.split("\n")
     e_entries = _entries([(i, l) for i, l in enumerate(e_all)
@@ -259,7 +336,15 @@ def complete_bibliography(en: str, src: str) -> str:
     if [year(e) for e in s_entries] != [year(e) for e in e_entries]:
         return en
     for s_ent, e_ent in zip(s_entries, e_entries):
-        if any("[" in l for _, l in e_ent):
+        # already there; or the English first: turned round, the title being
+        # all that stands before the bracket on its line
+        br = next(((i, m) for i, l in e_ent
+                   for m in [re.match(r"(\s*)((?:[^\[\]<>]|</?i>){3,400}?) \[([^\[\]\n]{3,400})\]", l)] if m), None)
+        if br and _plain(br[1].group(3)) in _plain(src):
+            i, m = br
+            e_all[i] = m.group(1) + _title(m.group(3), m.group(2), "") + e_all[i][m.end():]
+            continue
+        if any("[" in l or re.search(r"<i>[^<]{3,}</i> \(", l) for _, l in e_ent):
             continue
         # the title starts on the line where the author is named (the line
         # before too, when that one holds only its last word or two): an
@@ -292,5 +377,15 @@ def complete_bibliography(en: str, src: str) -> str:
         if nt < 2 or re.search(r"1[4-9]\d\d|\(", title) or not 0.5 * nt <= nb <= 2.2 * nt \
                 or _plain(title) == _plain(before):
             continue
-        e_all[i] = line[:at].rstrip().rstrip(",;") + f" [{title}]" + line[at:]
+        # the English title may open on the line before, when this line holds
+        # only its last word: then the original goes in front of that line
+        head = line[:at].rstrip().rstrip(",;")
+        if before.endswith(line[:at]) and before != line[:at]:
+            i0 = e_ent[k - 1][0]
+            pad = re.match(r"\s*", e_all[i0]).group(0)
+            e_all[i0] = f"{pad}<i>{title}</i> ({e_all[i0][len(pad):]}"
+            e_all[i] = head + ")" + line[at:]
+            continue
+        pad = re.match(r"\s*", head).group(0)
+        e_all[i] = f"{pad}<i>{title}</i> ({head[len(pad):]})" + line[at:]
     return "\n".join(e_all)

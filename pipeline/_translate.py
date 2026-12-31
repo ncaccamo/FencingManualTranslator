@@ -23,14 +23,15 @@ import _pageio
 import _overrides
 import _pagekind
 import _progress
+from _ocr_heads import misread_heads
 from _tx_case import (
     _shout_ratio, caps_kept_terms, deshout, match_case, match_dash_caps, match_word_case,
     source_caps_lines, source_case_kept_terms,
 )
 from _tx_checks import (
-    _french_token_count, _line_name_counts, contains_too_much_non_english, has_wrong_script,
+    _french_token_count, _line_name_counts, contains_too_much_non_english, future_lost, has_wrong_script,
     is_near_blank, is_toc_page, line_names_swapped, looks_like_refusal, lost_negations,
-    note_bodies, quotation_left_untranslated, strip_model_preamble, untranslated_paragraph,
+    note_bodies, quotation_left_untranslated, strip_model_preamble, quotations_left, untranslated_paragraph,
 )
 from _tx_common import _LANG_REF, _strip_accents
 from _tx_notes import extract_source_footnotes, pull_footnotes
@@ -138,6 +139,17 @@ def book_language(stem: str) -> str:
         if it > fr:
             return "Italian"
     return "French"
+
+
+def book_title_words(stem: str) -> str:
+    """The title and author in books/<stem>.meta.json, as one text."""
+    for base in (os.environ.get("BOOKS_DIR", "/data/books"), "/data/books", "/data/books/_skip"):
+        try:
+            meta = json.load(open(os.path.join(base, f"{stem}.meta.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        return " ".join(str(v) for k, v in meta.items() if k.startswith(("title", "author")))
+    return ""
 
 
 def prompt_for_book(stem: str) -> str:
@@ -310,6 +322,23 @@ def term_findings(candidate: str, clean_text: str) -> list:
             out.append((f"«{src}» written \"{what}\"",
                         f" The source has «{src}»: do not write \"{what}\" for it. The rule: {t['line']}"))
     return out + book_check_findings(candidate, clean_text)
+
+
+def record_quotes(folder: str, scan: int, quotes: list) -> None:
+    """intermediate/quotations.json: per page, the quotations translated on
+    their own ([language, original, English]); the review report lists the
+    Latin ones. Replaced each time the page is translated."""
+    p = f"{folder}/intermediate/quotations.json"
+    rec = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+    if (quotes or None) == rec.get(str(scan)):
+        return
+    if quotes:
+        rec[str(scan)] = quotes
+    else:
+        rec.pop(str(scan), None)
+    with open(p + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(rec, fh, ensure_ascii=False, indent=1, sort_keys=True)
+    os.replace(p + ".tmp", p)
 
 
 def record_term_left(folder: str, scan: int, left: list) -> None:
@@ -1028,13 +1057,18 @@ def translate_headers(folder: str, force: bool = False) -> int:
     if os.path.exists(hp) and not force:
         with open(hp, encoding="utf-8") as fh:
             hmap = json.load(fh)
-    raw = set()
-    for pg in _pageio.split_pages(open(ex_path, encoding="utf-8").read()):
+    raw = Counter()
+    pages = _pageio.split_pages(open(ex_path, encoding="utf-8").read())
+    for pg in pages:
         m = re.search(r'(?im)^[ \t]*HEADER[ \t]*:[ \t]*(.+?)[ \t]*$', pg)
         if m:
             h = m.group(1).strip()
             if h and h.lower() not in ("none", "n/a", "-"):
-                raw.add(h)
+                raw[h] += 1
+    # a head the OCR misread takes the English of the head it stands for
+    # ("FERDINANDO MASIEMLO"); [headers] is applied later and outranks it
+    misread = misread_heads(raw, " ".join(pg.split("BODY_TEXT:", 1)[-1] for pg in pages)
+                            + " " + book_title_words(Path(folder).name.replace("_translated", "")))
     def _one(h):
         # A header/caption gets translated in complete isolation -- no
         # surrounding page for context -- and, unlike body text, a SINGLE
@@ -1067,8 +1101,11 @@ def translate_headers(folder: str, force: bool = False) -> int:
         return match_case(h, best)
 
     n = 0
-    for h in sorted(raw):
+    for h in sorted(raw, key=lambda h: (h in misread, h)):
         if h in hmap and not force:
+            continue
+        if h in misread:
+            hmap[h] = hmap[misread[h]]
             continue
         # "left\tright" == a two-part running head (F13); translate the
         # halves separately so the model doesn't collapse the gap.
@@ -1598,6 +1635,8 @@ def _apply_page_rules(candidate: str, clean_text: str, kind, page_had_table: boo
         candidate, heads = _pagekind.mask_headwords(candidate)
     elif kind == "bibliography":
         candidate = _pagekind.complete_bibliography(candidate, clean_text)
+    candidate = _pagekind.titles_original_first(candidate, clean_text)
+    candidate, titles = _pagekind.mask_titles(candidate, clean_text)
     candidate = apply_always_translate(candidate)
     candidate = enforce_kept_terms(candidate, clean_text, lang=BOOK_LANG)
     candidate = enforce_maestro(candidate, clean_text, lang=BOOK_LANG)
@@ -1617,7 +1656,7 @@ def _apply_page_rules(candidate: str, clean_text: str, kind, page_had_table: boo
         candidate = retranslate_stray_french_headings(candidate)
         candidate = restore_dropped_part_title(candidate, clean_text)
         candidate = fix_subheading_spacing(candidate)
-    return _pagekind.unmask_headwords(candidate, heads)
+    return _pagekind.unmask_headwords(_pagekind.unmask_titles(candidate, titles), heads)
 
 
 def _check_reply(candidate: str, clean_text: str, attempt: int, src_words: int):
@@ -1669,6 +1708,12 @@ def _check_reply(candidate: str, clean_text: str, attempt: int, src_words: int):
     if attempt < 2 and lost_negations(clean_text, candidate, BOOK_LANG == "Italian") >= 2:
         return candidate, ("negation lost", 2, None)
 
+    # an Italian lesson printed in the future, put in the present
+    if attempt < 2 and BOOK_LANG == "Italian" and future_lost(clean_text, candidate):
+        return candidate, ("future tense lost", 2, ("line", (
+            " The page is written in the future tense: keep it (legherà → he will engage, "
+            "si eseguirà → will be executed), never the present.")))
+
     # a quotation noted "French in the original" but left in French
     # (Masiello 1887 pdf 73: "Sans le bouter d'estocq ou hachier.")
     if quotation_left_untranslated(candidate):
@@ -1703,10 +1748,58 @@ def _check_reply(candidate: str, clean_text: str, attempt: int, src_words: int):
     return candidate, None
 
 
-def _fallback(best_candidate, clean_text: str, src_words: int, fn_seen: set) -> str:
+def translate_quotations_left(candidate: str, clean_text: str, translated: list = None) -> str:
+    """The quoted sentences a page's reply left in Latin, French or Italian
+    (_tx_checks.quotations_left), each asked for on its own, with the passage
+    around it: the page as a whole passes every check, and a retry of all of
+    it leaves them again (Florio). The English takes the words' place with
+    the note of rule 0, "<fn>Latin in the original</fn>"; a reply that is no
+    translation leaves them, and the review report lists the line. Of 34
+    quotations in six books (2026-12-31) the French came out right and about
+    one Latin sentence in four wrong, so `translated` collects [language,
+    original, English] and the report lists the Latin for a check; without
+    the passage the model wrote "the roar is against the victors" for «rudis
+    ad victores»."""
+    for quote, lang in quotations_left(candidate)[:12]:
+        at = candidate.find(quote)
+        if at < 0:
+            continue
+        k = clean_text.find(" ".join(quote.split()[:3]).strip("«»“”\".,;: "))
+        around = clean_text[max(0, k - 350):k + len(quote) + 250] if k >= 0 \
+            else candidate[max(0, at - 350):at + len(quote) + 250]
+        reply = translate_with_llama(
+            f"A book on fencing printed long ago quotes a passage in {lang}. Translate the quotation into plain "
+            f"modern English, keeping close to its words. Its spelling may be old or misprinted: read the word that "
+            f"makes sense there. Fencing sense: rudis = the wooden sword given to a discharged gladiator, missio = "
+            f"release, caesim = with the cut, punctim = with the point, ictus = blow.\n\nThe passage around it, for "
+            f"the sense only:\n{around.strip()}\n\nThe quotation:\n{quote.strip()}\n\nReply with the English of "
+            f"the quotation only: no notes, no original words.", temperature=0.0) or ""
+        reply = strip_model_preamble(reply.strip())
+        n = len(quote.split())
+        if not reply or LAST_CUT or looks_like_refusal(reply) or has_wrong_script(reply) or quotations_left(reply) \
+                or contains_too_much_non_english(reply) or not 0.4 * n <= len(reply.split()) <= 3 * n + 6:
+            print(f" ({lang} quotation left)", end="")
+            continue
+        q = quote.rstrip()
+        opened, closed = q[:1] if q[:1] in "«“\"" else "", q[-1:] if q[-1:] in "»”\"" else ""
+        reply = opened + reply.strip("«»“”\"") + closed          # the marks the page has stay
+        rest = candidate[at + len(quote):]
+        # no note for the book's own language: it is translated like the rest
+        noted = lang == BOOK_LANG or re.match(r"[\s”»\"]*(?:<fn>|\[)\s*\w+ in the original", rest)
+        candidate = candidate[:at] + reply + ("" if noted else f"<fn>{lang} in the original</fn>") + rest
+        if translated is not None:
+            translated.append([lang, " ".join(quote.split()), reply])
+        print(f" ({lang} quotation translated)", end="")
+    return candidate
+
+
+def _fallback(best_candidate, clean_text: str, src_words: int, notes) -> str:
     """Every attempt failed. Never drop a page: keep the best non-garbled
     attempt (flagged for review), or fall back to the original text so
-    the page still appears in the output for a human to fix."""
+    the page still appears in the output for a human to fix. `notes` turns
+    the model's <fn> tags and the author's notes into the page's note block,
+    as on an accepted page: a kept page without it showed "It. …" notes raw
+    (Bruno pdf 33, 153, 194)."""
     if best_candidate and _shout_ratio(best_candidate) > 0.85 \
             and _shout_ratio(clean_text) < 0.6 \
             and not contains_too_much_non_english(best_candidate) \
@@ -1714,17 +1807,15 @@ def _fallback(best_candidate, clean_text: str, src_words: int, fn_seen: set) -> 
                      and len(best_candidate.split()) < 0.5 * src_words):
         # The only thing wrong was the all-caps shout: repair the
         # case and keep it as a normal page, no review banner.
-        fixed, n_fn = pull_footnotes(deshout(best_candidate, clean_text),
-                                     clean_text, fn_seen, lang=BOOK_LANG)
         print(" ✓ (deshouted)")
-        return fixed
+        return notes(deshout(best_candidate, clean_text))[0]
     elif best_candidate:
         print(" ⚠ kept (low confidence)")
         body = deshout(best_candidate, clean_text) \
             if _shout_ratio(best_candidate) > 0.85 else best_candidate
         if body.count("[[TABLE]]") < clean_text.count("[[TABLE]]"):
             body = restore_table_markers(body, clean_text)
-        return f"[low-confidence translation — review]\n{body}"
+        return f"[low-confidence translation — review]\n{notes(body)[0]}"
     elif src_words < 15:
         # Every attempt was a refusal/preamble and there was
         # barely any source text -- it's an effectively blank
@@ -1767,6 +1858,7 @@ def translate_page(page_text: str, i: int, n: int, st: dict) -> str:
     and when every try fails _fallback() picks what to keep."""
     fn_seen, footnoted_seen, fn_state = st["fn_seen"], st["footnoted_seen"], st["fn_state"]
     st["page_cut"] = False      # set below when the page is kept from a reply that ran out of room
+    st["quotes"] = []           # quotations translated on their own (translate_quotations_left)
     st["term_left"] = []        # term rules still broken after the retry (term_findings)
     if not page_text.strip() or "VLM Error" in page_text:
         print(f"  Page {i}/{n} — empty / OCR error, passed through")
@@ -1810,10 +1902,14 @@ def translate_page(page_text: str, i: int, n: int, st: dict) -> str:
     # a closing "1. … 2. …" run the scan prints in the text's type is a list, not notes
     numbered_is_text = numbered_list_on_scan(st.get("folder"), i, clean_text)
 
-    def accept(candidate):
-        candidate = match_boundary_punctuation(candidate, clean_text)
+    def notes(candidate):
         candidate, n_fn = pull_footnotes(candidate, clean_text, fn_seen, lang=BOOK_LANG)
-        candidate = extract_source_footnotes(candidate, fn_state, numbered_is_text)
+        return extract_source_footnotes(candidate, fn_state, numbered_is_text), n_fn
+
+    def accept(candidate):
+        st["quotes"] = []
+        candidate = translate_quotations_left(candidate, clean_text, st["quotes"])
+        candidate, n_fn = notes(match_boundary_punctuation(candidate, clean_text))
         print(f" ✓{'  (%d fn)' % n_fn if n_fn else ''}")
         return candidate
 
@@ -1927,7 +2023,7 @@ def translate_page(page_text: str, i: int, n: int, st: dict) -> str:
         st["term_left"] = [m for m, _ in term_findings(term_first, clean_text)]
         return accept(term_first)
     st["page_cut"] = bool(best_candidate) and best_is_cut
-    return _fallback(best_candidate, clean_text, src_words, fn_seen)
+    return _fallback(best_candidate, clean_text, src_words, notes)
 
 
 _USAGE = """usage: python3 /app/2_translate.py <stem> [<stem> ...] | --all
@@ -2051,6 +2147,7 @@ def retranslate_pages(stem: str, spec: str = "") -> None:
         tr[s_ - 1] = translate_page(ex[s_ - 1].strip(), s_, len(ex), st)
         record_cut_off(folder, s_, st.get("page_cut", False))
         record_term_left(folder, s_, st.get("term_left"))
+        record_quotes(folder, s_, st.get("quotes"))
         done[str(s_)] = fp(ex[s_ - 1])
         fps[s_ - 1] = page_fingerprint(ex[s_ - 1])
         finished.add(s_)
@@ -2217,6 +2314,7 @@ def main():
                 translated_pages.append(translate_page(pages[i - 1], i, len(pages), _st))
                 record_cut_off(folder, i, _st.get("page_cut", False))
                 record_term_left(folder, i, _st.get("term_left"))
+                record_quotes(folder, i, _st.get("quotes"))
                 # "-": no model reply (blank / marker page) -- the cover skips it
                 page_models.append((LAST_MODEL or TRANSLATION_MODEL_NAME)
                                    if MODEL_CALLS != calls else "-")

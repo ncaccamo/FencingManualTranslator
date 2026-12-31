@@ -178,7 +178,9 @@ side-by-side PDF. What it checks:
   (something dropped), model chatter, a plate's "Planche N." label
   missing from the English, and a line left in Latin (or French in an
   Italian book) that rule 0 says to translate, with an "… in the original"
-  note. Also a page whose reply was **cut off** (it ran out of room and
+  note. A **Latin quotation** the model was asked for on its own is listed
+  beside its original: the local model's Latin is weak, so compare the two.
+  Also a page whose reply was **cut off** (it ran out of room and
   stops before the page does).
 - **Term:** a term rule that step 2 checks after translation (a table
   entry set to `check = "retry"`, e.g. Italian *colpo* never "blow") was
@@ -196,6 +198,10 @@ side-by-side PDF. What it checks:
   *slancio* as anything but "drive", *col mancino* as "with the left hand",
   the blade's *taglio* as "the cut", and a translated word kept in Italian
   in italics (*affondo*, *puntata*, *elsa*).
+- **Picture:** the detector boxed what may be a figure, but rated it too low
+  for the English-only PDF to draw it. The entry gives the line that draws
+  it, `add: <scan page> <box>`, for `books/<stem>.pictures`. If it is a
+  stamp or a block of text, answer it "fine as is".
 - **Page numbers:** a shown number that goes backwards or jumps further than
   the scans allow. Both pages involved are listed.
 - **Terminology to settle:** a book-wide section, not per page. One French
@@ -371,7 +377,8 @@ docker exec fmt-translator python3 /app/2_translate.py   # retranslates just the
 ### Running heads the OCR left out
 
 On some pages the OCR's reply has no running-head field at all (on
-LaMarche, more than half the pages). The running head is then read
+LaMarche, more than half the pages), or says "none" or gives the page
+number where the layout detector sees a head. The running head is then read
 straight from the box the layout detector found at the top of the page —
 the same way margin notes are read — and used as the OCR's own answer; the
 book's usual spelling is kept, and a box holding only the page number or a

@@ -5,6 +5,7 @@ the book's case (reviewer rule: case matches the book), and an all-capitals
 reply is brought back to the source's case."""
 
 import re
+import unicodedata
 
 from _tx_common import FN_HEADER
 
@@ -476,7 +477,7 @@ def source_sentence_lines(text: str, src: str = "") -> str:
 
 _TITLE_STOPWORDS = {
     "a", "an", "the", "and", "or", "nor", "but", "of", "to", "in", "on", "at",
-    "by", "for", "with", "from", "as", "per", "via",
+    "by", "for", "with", "from", "as", "per", "via", "against",
     # French particles, so "Parade de Sixte." still reads as Title Case
     "de", "du", "des", "la", "le", "les", "à", "au", "aux", "et", "ou",
     "d", "l", "en", "sur", "par", "dans",
@@ -512,7 +513,7 @@ def match_case(src: str, dst: str) -> str:
     dm = _PAREN_TAIL.match(dst)
     if sm and dm and sm.group(1).strip() and dm.group(1).strip():
         main = match_case(sm.group(1), dm.group(1))
-        paren = match_case(sm.group(2).strip(), dm.group(2).strip())
+        paren = _open_like(sm.group(2).strip(), match_case(sm.group(2).strip(), dm.group(2).strip()))
         return f"{main.rstrip()} {paren}"
 
     # Same combined-case-register problem, different separator: a main
@@ -545,8 +546,15 @@ def match_case(src: str, dst: str) -> str:
     dm2 = _DASH_TAIL.match(dst)
     if sm2 and dm2:
         main = match_case(sm2.group(1), dm2.group(1))
-        tail = match_case(sm2.group(2), dm2.group(2))
+        tail = _open_like(sm2.group(2), match_case(sm2.group(2), dm2.group(2)))
         return f"{main.rstrip()} — {tail}"
+
+    # the same number of segments between dashes: each follows its own
+    # ("Pl. 4. — High Quarte inside the Arm — PRIME OF THE MODERNS", Danet)
+    ss, ds = re.split(r"\s*—\s*", src.strip()), re.split(r"(\s*—\s*)", dst.strip())
+    if len(ds) == 2 * len(ss) - 1 > 1 and all(ss) and all(ds):
+        ds[::2] = [_open_like(a, match_case(a, b)) for a, b in zip(ss, ds[::2])]
+        return "".join(ds)
 
     letters = [c for c in src if c.isalpha()]
     if not letters:
@@ -562,36 +570,81 @@ def match_case(src: str, dst: str) -> str:
                       dst.upper(), flags=re.I)
 
     sig = [w for w in words if w.lower() not in _TITLE_STOPWORDS]
-    if sig and all(w[0].isupper() for w in sig):
+    # (one word says nothing of a longer English line: «Coupé-sur-pointe»)
+    if sig and all(w[0].isupper() for w in sig) and (len(sig) > 1 or len(dst.split()) <= 2):
+        printed = {_plain_word(w): w for w in words if w[0].isupper()}      # "D'Alincourt"
         def _title(m, first=[True]):
             w = m.group(0)
             lead = first[0]
             first[0] = False
             if len(w) == 1:
-                return w.upper()                       # figure label ("Schéma A")
+                # figure label ("Schéma A"); not the "p." of a page number
+                return w.upper() if any(len(x) == 1 and x.isupper() for x in words) else w
             if w.upper() in src_acronyms:
                 return w.upper()
+            if _plain_word(w) in printed:
+                return printed[_plain_word(w)]
             if not lead and w.lower() in _TITLE_STOPWORDS:
                 return w.lower()
             return w[:1].upper() + w[1:].lower()
         return _recase(dst, lambda s, first: re.sub(r"[^\W\d_]+(?:['’-][^\W\d_]+)*", _title, s))
 
-    # sentence case: lower the model's over-capitalisation, keep source
-    # acronyms, then upper the very first letter.
+    # sentence case: the first letter up, and the model's over-capitalisation
+    # down. A reply with no more capitals than the source has none to take
+    # down. Otherwise a word keeps its capital where English or the source
+    # gives it one: a nationality, month or day; a name or initial the source
+    # prints ("P. Chaigneau", "C. A. Blengini"); the word after a stop, dash
+    # or bracket, when the source has a capital after one too. Before
+    # 2026-12-31 only the source's all-capital words kept theirs ("Fig. 2. —
+    # manner of holding", "Scuola c. a. blengini").
+    names = {_plain_word(w) for w in words if w[0].isupper()}
+    stems = {n[:4] for n in names if len(n) >= 5}           # Tolède / Toledo, Musée / Museum
+    after = re.compile(r"(?:[.!?:]|[—–]|\()[ \t]*[«“\"]?$")
+    src_starts = any(after.search(src[:m.start()]) and m.group(0)[0].isupper()
+                     for m in re.finditer(r"[^\W\d_]+", src))
+    caps = lambda t: sum(w[0].isupper() for w in re.findall(r"[^\W\d_]+", re.sub(r"<i>.*?</i>", " ", t, flags=re.S)))
+    over = caps(dst) > caps(src)
+
     def _sent(s, first=True):
-        s = re.sub(r"[^\W\d_]+",
-                   lambda m: m.group(0) if (m.group(0).upper() in src_acronyms
-                                            and len(m.group(0)) >= 2)
-                   else m.group(0).lower(), s)
+        def word(m):
+            w = m.group(0)
+            if not w[0].isupper() or (w.isupper() and len(w) >= 2 and w in src_acronyms):
+                return w
+            if w.lower() in _ENGLISH_CAPITALS or _plain_word(w) in names or _plain_word(w)[:4] in stems \
+                    or (w == "Professor" and re.match(r"\s+[A-Z]", s[m.end():])) \
+                    or (src_starts and after.search(s[:m.start()])):
+                return w if len(w) < 2 or not w.isupper() else w.capitalize()
+            return w.lower()
+        if over:
+            s = re.sub(r"[^\W\d_]+", word, s)
         # Capitalise the first GENUINE word-initial letter, not just the
         # first letter found -- a clause starting with an ordinal ("3rd
         # tempo...", "3e TEMPS...") has its first letter mid-token ("r"
         # in "3rd"), and force-capitalising that produced a broken "3Rd".
-        if not first:
+        if not first or re.match(r"\W*\d", s):      # "1st tempo", "1.º tempo"
             return s
         return re.sub(r"(?<![\dA-Za-zÀ-ÿ])[A-Za-zÀ-ÿ]",
                       lambda m: m.group(0).upper(), s, count=1)
     return _recase(dst, _sent)
+
+
+# words English capitalises whatever the source does
+_ENGLISH_CAPITALS = set("""i mr mrs messrs dr french italian english german spanish swedish greek roman latin neapolitan
+european belgian austrian bolognese parisian january february march april may june july august september
+october november december monday tuesday wednesday thursday friday saturday sunday christian""".split())
+
+
+def _plain_word(w: str) -> str:
+    return unicodedata.normalize("NFKD", w).encode("ascii", "ignore").decode().lower()
+
+
+def _open_like(src: str, dst: str) -> str:
+    """dst opening with a small letter where src does ("2e Position — la
+    garde." -> "— the guard.", Cordelois)."""
+    m = re.match(r"\(?([A-Z])(?=[a-z,]|\.\s*\d)[A-Za-z]*", dst)
+    if m and re.match(r"\(?[a-zà-ÿ]", src) and m.group(0).lstrip("(").lower() not in _ENGLISH_CAPITALS:
+        return dst[:m.start(1)] + m.group(1).lower() + dst[m.end(1):]
+    return dst
 
 
 def _recase(text: str, fn) -> str:

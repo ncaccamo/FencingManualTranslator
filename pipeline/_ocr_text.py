@@ -40,6 +40,18 @@ def _book_words(parsed: list) -> set:
     return {w.lower() for p in parsed for w in re.findall(r"[A-Za-zÀ-ÿ]{4,}", p.get("body") or "")}
 
 
+def _completing_line(frag: str, text: str, vocab: set):
+    """The line after the first whose first word completes `frag` to a word
+    the book prints elsewhere; None unless exactly one does. Six letters at
+    least: a shorter word is as easily made by chance."""
+    hits = []
+    for k, line in enumerate(text.split("\n")):
+        m = re.match(r"([a-zà-ÿ]{2,})", line)
+        if k and m and len(frag + m.group(1)) >= 6 and (frag + m.group(1)).lower() in vocab:
+            hits.append(k)
+    return hits[0] if len(hits) == 1 else None
+
+
 def dehyphenate_across_pages(parsed: list) -> None:
     """A word hyphenated across a page break in the original ("...déjà pu-"
     | "bliés, on ...") is otherwise translated as two fragments. When page
@@ -86,6 +98,27 @@ def dehyphenate_across_pages(parsed: list) -> None:
                     parsed[i + 1]["body"] = (lead.rstrip() + "\n\n" if lead.strip() else "") + "\n".join(lines).lstrip()
                     break
             continue
+        # the page's note runs on, and the next page's text begins lowercase
+        # too: «… come feci nella Scien-» | «benchè conobbero …» made
+        # "Scienbenchè" (Florio scan 13; Marchionni 172, 176). When that makes
+        # no word of the book's and a line further down completes one («za
+        # della scherma, …»), the note's sentence ends there: it is taken
+        # back whole, and the page's own text stays where it is.
+        frag = re.search(r"([A-Za-zÀ-ÿ]+)-\Z", main).group(1)
+        vocab = vocab if vocab is not None else _book_words(parsed)
+        first = re.match(r"[a-zà-ÿ]+", m.group(1)).group(0)
+        whole = (frag + first).lower() in vocab or f"{frag}-{first}".lower() in compounds
+        k = None if whole else _completing_line(frag, b[len(lead):], vocab)
+        if k is not None:
+            lines = b[len(lead):].split("\n")
+            end = re.search(r"[.!?\u2026][\u00bb\u201d\")\]]*(?=\s|\Z)", lines[k])
+            cut = end.end() if end else len(lines[k])
+            parsed[i]["body"] = _glue_broken(main, lines[k][:cut].strip(), compounds) + tail
+            lines[k] = lines[k][cut:].lstrip()
+            if not lines[k]:
+                del lines[k]
+            parsed[i + 1]["body"] = lead + "\n".join(lines).rstrip()
+            continue
         parsed[i]["body"] = _glue_broken(main, m.group(1), compounds) + tail
         parsed[i + 1]["body"] = (lead.rstrip() + "\n\n" if lead.strip() else "") + m.group(2).lstrip()
 
@@ -96,7 +129,12 @@ _HONORIFIC_END = r"(?:^|[\s(«\u201c])(?:M|MM|Mme|Mmes|Mlle|Mlles|Me|Mgr|Dr|St|S
 
 
 def _not_after_title(text, m):
-    """A sentence-end match that isn't the full stop of a title ("MM. Anatole")."""
+    """A sentence-end match that isn't the full stop of a title ("MM. Anatole")
+    or of an ordinal the OCR set apart («1. er Je vous tire …», «2. e Je
+    croise …»: Danet 217, whose sentence was cut after the «2.»)."""
+    if m.group(0).startswith(".") and re.search(r"(?:^|\n)\s*\d+\Z", text[:m.start()]) \
+            and re.match(r"\s*(?:er|e|me|o)\b\.?\s", text[m.start() + 1:]):
+        return False
     return not (m.group(0).startswith(".") and re.search(_HONORIFIC_END[:-2] + r"\Z", text[:m.start() + 1]))
 
 
@@ -258,6 +296,47 @@ def join_split_sentences(parsed: list, moved: frozenset = frozenset()) -> int:
         parsed[j]["body"] = (lead.rstrip() + "\n\n" if lead.strip() else "") + rest
         joined += 1
     return joined
+
+
+def join_split_notes(parsed: list) -> int:
+    """An author's footnote that breaks off mid-sentence at the foot of a page
+    and goes on under the next page's text («… devra toujours» | «lui indiquer
+    d'avance la première parade», Cordelois 288): the rest is taken back to
+    the note, so it is translated whole and is not read as text of the page it
+    stood on. Only where it is certain which paragraph goes on: the note ends
+    on a letter, a comma or a hyphen, and the next page with text has, after
+    its own first paragraph, exactly one that opens in small letters after a
+    finished sentence, in the last three or just before that page's notes.
+    2026-12-31, 34 books: 90 notes end without a stop, 17 of them so, all
+    right on reading; the others are left. Returns the notes joined."""
+    ends = re.compile(r"[.!?\u2026][\u00bb\u201d\")\]\s]*\Z")
+    compounds = _book_compounds(parsed)
+    n = 0
+    for i in range(len(parsed) - 1):
+        a = (parsed[i].get("body") or "").rstrip()
+        fn = _FOOTNOTE_BLOCK.search(a)
+        if not fn or not re.search(r"[^\W\d_][,;-]?\Z", a) or "<table" in fn[0]:
+            continue
+        j = next((k for k in (i + 1, i + 2) if k < len(parsed)
+                  and (parsed[k].get("body") or "").strip().lower() not in ("", "none")), None)
+        if j is None:
+            continue
+        lines = (parsed[j].get("body") or "").split("\n")
+        full = [k for k, l in enumerate(lines) if l.strip()]
+        hits = [x for x in range(1, len(full)) if re.match(r"\s*[a-z\u00e0-\u00ff]{2,}", lines[full[x]])
+                and ends.search(lines[full[x - 1]])]
+        if len(hits) != 1 or "<t" in "".join(lines) or re.match(r"\s*[a-z\u00e0-\u00ff]", lines[full[0]]):
+            continue
+        x = hits[0]
+        before_notes = x + 1 < len(full) and re.match(r"\s*(?:\(\d+\)|\u00b9|\(?\*)", lines[full[x + 1]])
+        rest = lines[full[x]].strip()
+        if not (x >= len(full) - 3 or before_notes) or re.match(r"(?:id|idem)\b", rest) or "\u27e6" in rest:
+            continue
+        parsed[i]["body"] = _glue_broken(a, rest, compounds) if a.endswith("-") else a + " " + rest
+        del lines[full[x]]
+        parsed[j]["body"] = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).rstrip()
+        n += 1
+    return n
 
 
 # For joining split sentences: the author's footnotes from "(1)" / "*" to the

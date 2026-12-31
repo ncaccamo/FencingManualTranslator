@@ -41,6 +41,7 @@
 
 [[term]]
 id = "riposte-kept"
+check = "retry"
 kind = "keep"
 source = ["ripost*"]
 italic_source = ["rispost*"]
@@ -79,6 +80,7 @@ enforce = [["corps à corps", ["body[- ]to[- ]body", "body contact"]]]
 
 [[term]]
 id = "volte-kept"
+check = "retry"
 kind = "keep"
 source = ["volte"]
 italic_source = ["volt*"]
@@ -87,6 +89,7 @@ enforce = [["volte", []]]
 
 [[term]]
 id = "moulinet-kept"
+check = "retry"
 kind = "keep"
 source = ["moulinet*"]
 english = ["moulinet"]
@@ -94,6 +97,7 @@ enforce = [["moulinet", []]]
 
 [[term]]
 id = "sentiment-du-fer-kept"
+check = "retry"
 kind = "keep"
 source = ["sentiment du fer"]
 italic_source = ["sentiment de l'épée", "sentiment d'épée"]
@@ -179,6 +183,7 @@ english = ["épée"]
 
 [[term]]
 id = "prime-kept"
+check = "retry"
 kind = "keep"
 source = ["prime"]
 english = ["prime"]
@@ -191,36 +196,42 @@ english = ["seconde"]
 
 [[term]]
 id = "tierce-kept"
+check = "retry"
 kind = "keep"
 source = ["tierce"]
 english = ["tierce"]
 
 [[term]]
 id = "quarte-kept"
+check = "retry"
 kind = "keep"
 source = ["quarte"]
 english = ["quarte"]
 
 [[term]]
 id = "quinte-kept"
+check = "retry"
 kind = "keep"
 source = ["quinte"]
 english = ["quinte"]
 
 [[term]]
 id = "sixte-kept"
+check = "retry"
 kind = "keep"
 source = ["sixte"]
 english = ["sixte"]
 
 [[term]]
 id = "septime-kept"
+check = "retry"
 kind = "keep"
 source = ["septime"]
 english = ["septime"]
 
 [[term]]
 id = "octave-kept"
+check = "retry"
 kind = "keep"
 source = ["octave"]
 english = ["octave"]
@@ -559,6 +570,7 @@ line = '''poule → pool (a competition)'''
 
 [[term]]
 id = "terrain"
+check = "retry"
 kind = "translate"
 source = ["terrain"]
 never = ["piste"]
@@ -590,6 +602,7 @@ line = '''épée meaning the blade, in set phrases (also in headings) → blade:
 
 [[term]]
 id = "se-tromper"
+check = "retry"
 kind = "translate"
 source = ["tromp*"]
 never = ["err"]
@@ -1145,6 +1158,7 @@ line = '''Or (opening a sentence) → Now'''
 
 [[term]]
 id = "arme-blanche"
+check = "retry"
 kind = "translate"
 group = "ordinary"
 source = ["arme blanche", "armes blanches"]
@@ -1468,6 +1482,7 @@ line = '''temps moral (the fencer's mental reaction time) → mental time'''
 
 [[term]]
 id = "a-propos"
+check = "retry"
 kind = "footnote"
 source = ["à propos"]
 never = ["at a lost tempo"]

@@ -31,11 +31,11 @@ from _ocr_folios import (
     apply_folio_witness, reconcile_page_numbers, strip_fieldless_folio, text_layer_folio_bands,
 )
 from _ocr_heads import (
-    apply_read_heads, head_stops, known_headmatter, leaked_top_header, reconcile_headers, settle_disputed_heads, title_heads_to_body,
+    apply_read_heads, chapter_numerals, head_stops, known_headmatter, leaked_top_header, reconcile_headers, settle_disputed_heads, split_head_and_text, title_heads_to_body,
     strip_leaked_headmatter, tail_catchwords,
 )
 from _ocr_parse import _norm_head, collapse_runs, has_page_number_field, parse_vlm_response
-from _ocr_text import join_split_sentences
+from _ocr_text import join_split_notes, join_split_sentences
 
 import _books
 targets = [_books.folder_of(n) for n in _books.select(
@@ -60,11 +60,15 @@ for folder in targets:
     postprocess_parsed_pages(parsed)
     # running heads read from the page where the OCR reply left the field out
     _hp = os.path.join(int_dir, "heads.json")
-    if os.path.isfile(_hp):
-        apply_read_heads(parsed, raw_pages, json.load(open(_hp, encoding="utf-8")))
+    _read = json.load(open(_hp, encoding="utf-8")) if os.path.isfile(_hp) else {}
+    apply_read_heads(parsed, raw_pages, {} if _layout.no_running_heads(folder) else _read)
+    split_head_and_text(parsed)
     _kh = known_headmatter(parsed)
     # pages the layout detector is sure print no running head (_layout.py)
     _no_head = _layout.no_head_pages(folder, [p.get("header") for p in parsed])
+    # ... and those the reviewer says print none (`[pages.N] header = ""`): a title
+    # lifted there would be lost with the head (André 9 «AVANT-PROPOS»)
+    _no_head |= {n - 1 for n, v in _overrides.load(_stem)["pages"].items() if v.get("header") == ""}
     _disputed = _layout.disputed_heads(folder, [p.get("header") for p in parsed])
     _catch = tail_catchwords(parsed)
     for i, p in enumerate(parsed):
@@ -79,7 +83,9 @@ for folder in targets:
         p["body"] = strip_leaked_headmatter(p["body"], _kh, own, _catch)
     _fold_caption_only_body(parsed)
     fold_caption_header_into_figure(parsed)
-    _no_head |= settle_disputed_heads(parsed, _disputed)
+    _no_head |= settle_disputed_heads(
+        parsed, _disputed, {n - 1 for n, v in _overrides.load(_stem)["pages"].items() if v.get("header")})
+    _no_head |= _margins.number_only_pages(folder, _read)
     reconcile_headers(parsed, _no_head)
     # a chapter title the OCR filed as the running head (or that the lift
     # above put there) goes into the text; a head the reviewer set stays
@@ -89,10 +95,12 @@ for folder in targets:
                                  any_line=_layout.no_running_heads(folder))
     with open(os.path.join(f"{folder}/intermediate", "title_heads.json"), "w", encoding="utf-8") as fh:
         json.dump(sorted(_moved), fh)       # for the review report's layout check
+    chapter_numerals(parsed)        # «III» read as the page number
     head_stops(parsed)              # a head's printed stop on every page
     # margin notes as ⟦MARGIN: …⟧ lines, each before its paragraph (_margins.py)
     _m_placed, _m_lost = _margins.apply_to_book(folder, parsed)
     # every sentence on one page, so it is translated whole (_ocr_text.py)
+    join_split_notes(parsed)
     _joined = join_split_sentences(parsed, frozenset(_moved))
     _is_plate = [any(f.get("kind") == "plate" for f in (p.get("figures") or []))
                  or is_plate_leaf(p.get("body"))

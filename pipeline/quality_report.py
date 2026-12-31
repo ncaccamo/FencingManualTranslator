@@ -29,7 +29,7 @@ import _translate as _tx
 from _translate import clean_vlm_extraction
 # negations: the rule is step 2's (_tx_checks.py: a try that loses one is retried);
 # the report lists the pages where every try lost it
-from _tx_checks import _NEG_EN, _NEG_FR, _NEG_IT, contains_too_much_non_english, lost_negations
+from _tx_checks import _NEG_EN, _NEG_FR, _NEG_IT, contains_too_much_non_english, is_toc_page, lost_negations
 from _tx_common import FN_HEADER, _strip_accents
 from _tx_terms import house_italics
 from _glossary_fr import TERM_RULES
@@ -215,7 +215,9 @@ _ENGLISH = re.compile(r"\b(?:the|and|of|to|is|was|that|with|which|his|it|be|by|f
 
 def latin_lines(body: str) -> list:
     out = []
-    for ln in re.split(r"\n|(?<=[.;:])\s+", body or ""):
+    # the original title of a cited work, its English after it (rule 0)
+    body = re.sub(r"<i>[^<]*</i>(?=[”\"]? [(\[])", "", body or "")
+    for ln in re.split(r"\n|(?<=[.;:])\s+", body):
         plain = re.sub(r"<[^>]+>", "", ln)
         if len(re.findall(r"[^\W\d_]+", plain)) < 4:
             continue
@@ -1188,6 +1190,12 @@ def check_book(folder: str) -> list:
                     f"picture ({cap[:50]!r}); if a caption is printed, set [pages.{s}] caption")
             elif cap and not (f.get("caption_en") or "").strip():
                 add(s, CHECK, "caption", f"plate caption not translated: {cap[:50]!r}")
+        if i not in left_out and not is_toc_page(src):
+            src_b = e.split("BODY_TEXT:", 1)[-1]
+            for b, score in _layout.pictures_in_doubt(folder, i, src_b, bool(figs.get(str(i)))):
+                at = ",".join(f"{v:.3f}" for v in b)
+                add(s, CHECK, "picture", f"the English-only PDF leaves out what may be a picture "
+                    f"(detector's score {score:.2f}): to draw it, \"add: {s} {at}\" in .pictures")
 
     # a chapter / section title the OCR filed as the running head, kept as a
     # head because it sits in a run of heads of its kind (_ocr_heads.
@@ -1546,6 +1554,17 @@ def check_book(folder: str) -> list:
             if 1 <= s <= len(tr):
                 add(s, CHECK, "translation", "cut off: the model's reply ran out of room, so the English "
                     "stops before the page does -- retranslate the page, or complete it with edit_page.py")
+
+    # Latin quotations the model left and step 2 asked for one by one
+    # (quotations.json): its Latin is weak, so each stands beside the original
+    # until its English is changed or the item is answered
+    quo_p = os.path.join(folder, "intermediate", "quotations.json")
+    if os.path.exists(quo_p):
+        for k, qs in sorted(json.load(open(quo_p, encoding="utf-8")).items(), key=lambda kv: int(kv[0])):
+            for lang, original, english in qs:
+                if lang == "Latin" and 1 <= int(k) <= len(tr) and english.strip("«»“”\"") in (tr[int(k) - 1] or ""):
+                    add(int(k), CHECK, "translation", f"a Latin quotation translated on its own, compare: "
+                        f"«{original[:300]}» -> \"{english[:400]}\"")
 
     # a footnoted term the book uses and translates, with its first-use note
     # nowhere in the book: the model translated the word and left the note

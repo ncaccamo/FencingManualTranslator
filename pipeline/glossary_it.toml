@@ -106,6 +106,7 @@ enforce = [["controcavazione", []]]
 
 [[term]]
 id = "cartoccio-kept"
+check = "retry"
 kind = "keep"
 source = ["cartoccio"]
 english = ["cartocci"]
@@ -122,6 +123,7 @@ enforce = [["inquartata", []]]
 
 [[term]]
 id = "inquarto-kept"
+check = "retry"
 kind = "keep"
 source = ["inquarto", "inquarti"]
 italic_source = ["inquart*"]
@@ -133,6 +135,7 @@ enforce = [["inquarto", []]]
 
 [[term]]
 id = "bandoliera-kept"
+check = "retry"
 kind = "keep"
 source = ["bandoliera", "bandoliere"]
 english = ["bandolier"]
@@ -208,6 +211,7 @@ english = ["tocc"]
 
 [[term]]
 id = "traversone-kept"
+check = "retry"
 kind = "keep"
 source = ["traversone"]
 english = ["traverson"]
@@ -215,6 +219,7 @@ enforce = [["traversone", []]]
 
 [[term]]
 id = "raddoppio-kept"
+check = "retry"
 kind = "keep"
 source = ["raddoppio"]
 italic_source = ["raddopp*"]
@@ -305,6 +310,7 @@ enforce = [["ricasso", []]]
 
 [[term]]
 id = "maestro-kept"
+check = "retry"
 kind = "keep"
 source = ["maestro"]
 english = ["maestr"]
@@ -420,6 +426,7 @@ line = '''tirare → thrust ("tirare il colpo" → deliver the hit, "tirare di s
 
 [[term]]
 id = "imbrandire"
+check = "retry"
 kind = "translate"
 source = ["imbrand*"]
 never = ["draw"]
@@ -950,9 +957,11 @@ line = '''destramente → deftly (never "to the right")'''
 
 [[term]]
 id = "line-numerals"
+check = "retry"
 kind = "translate"
 source_re = '''(?<![\w.])[1-8]\s?(?:\.?\s?[aª])(?!\w)'''
 never = ["1st", "4th"]
+never_re = '''(?i)\b(?:(?:in|from|of|low|high|parry|invitation|engagement) (?:line of )?[1-8](?:st|nd|rd|th)(?= position\b|[.,;:)]| and (?:in |of )?[1-8](?:st|nd|rd|th)\b| (?:to|or|with|one|he)\b)|line of [1-8](?:st|nd|rd|th))'''
 line = '''1ª, 2ª … 8ª, 1.a … → the line name: <i>prima</i>, <i>seconda</i> … <i>ottava</i> (never "1st", "4th")'''
 
 [[term]]
@@ -1014,6 +1023,7 @@ line = '''arma, armi of the army (infantry, cavalry, artillery) → arm, arms of
 
 [[term]]
 id = "arma-bianca"
+check = "retry"
 kind = "translate"
 source = ["arma bianca", "armi bianche"]
 never = ["white weapon"]

@@ -227,6 +227,49 @@ def untranslated_paragraph(text: str):
     return None
 
 
+# A quoted sentence inside an English paragraph, still in its own language: words
+# found only in Latin, and no more English ones than those (the review report's
+# test), or a French / Italian run with no English word in it.
+_LATIN_ONLY = re.compile(r"\b(?:et|est|quod|atque|enim|sed|cum|vel|nunc|quem|quae|quam|sunt|esse|nec|ab|"
+                         r"ad|qui|ex|tamen|autem|ergo|igitur|ubi|ita|apud|mihi|tibi|nobis|vobis|eius|"
+                         r"eorum|omnia|omnes)\b|\b[^\W\d_]{3,}(?:orum|arum|ibus|untur|antur|entur)\b", re.I)
+
+
+def quotations_left(text: str) -> list:
+    """[(the words as they stand, language)] of the quoted sentences a reply
+    leaves untranslated (prompt rule 0 asks for all of them in English;
+    Florio needed twelve page edits). A cited work's own title, <i>…</i> with
+    its English after it, a kept term and a note don't count."""
+    masked = re.sub(r"<i>[^<]*</i>(?=[”\"]? [(\[])|<fn>.*?</fn>|⟦[^⟧]*⟧|\[[^\]\n]*\]",
+                    lambda m: "\x00" * len(m[0]), text, flags=re.S)
+    out = []
+    for m in re.finditer(r"[^\n]+?(?:[.;:!?…]+[”»\"’)]*(?=\s|$)|(?=\n|$))", masked):
+        plain = re.sub(r"<[^>]+>|\x00+", " ", m[0])
+        words = [w.lower() for w in re.findall(r"[^\W\d_]+", plain)]
+        if len(words) < 4:
+            continue
+        en = sum(w in _PARA_EN for w in words)
+        lang = None
+        latin = len(_LATIN_ONLY.findall(plain))
+        if latin >= 2 and latin >= en:
+            # «est», «qui», «et» are French too, «ad», «ex» Italian
+            lang = max(_PARA_LANG, key=lambda l: (len(_PARA_LANG[l] & set(words)), l == "Latin"))
+        elif len(words) >= 5 and en == 0:
+            best, n = max(((l, len(ws & set(words))) for l, ws in _PARA_LANG.items() if l != "Latin"),
+                          key=lambda t: t[1])
+            if n >= 3 and n >= 0.2 * len(words):         # different ones: not «de X, de Y, de Z»
+                lang = best
+        if not lang:
+            continue
+        a, b = m.start(), m.end()
+        a += len(text[a:b]) - len(text[a:b].lstrip(" \t•–—-0123456789.()*"))
+        if out and out[-1][3] == lang and not text[out[-1][1]:a].strip():
+            out[-1] = (out[-1][0], b, text[out[-1][0]:b], lang)          # the quotation goes on
+        else:
+            out.append((a, b, text[a:b], lang))
+    return [(q, lang) for _, _, q, lang in out]
+
+
 # the author's own footnotes: "(1) …", "(*) …" -- a marker, then the note
 
 # Negations: a page whose source has clearly more negations than its English
@@ -255,6 +298,25 @@ _NEG_FR = re.compile(r"\b(?:ne|n['’])\s*(?:(?!plus\b)\S+\s+){0,4}?(?:plus\s+)?
 _NEG_IT = re.compile(r"(?<![Ss]e )\bnon\b(?!\s+(?:\S+\s+){0,4}?che\b)", re.I)
 _NEG_EN = re.compile(r"\b(?:not|never|no|nor|none|nothing|nobody|neither|cannot|without|nowhere|"
                      r"hardly|scarcely|seldom|rarely)\b|n't\b", re.I)
+
+
+# Tense follows the print (owner, 2026-11-12): an Italian lesson in the future
+# («Legherà di terza», «si eseguiranno i fili») is not put in the present. The
+# model still does it on a page here and there. Not counted: a future after «se»
+# or «quando» (English has the present there), and verbs English renders with
+# must / can / have (dovrà, potrà, bisognerà, avrà).
+_FUTURE_IT = re.compile(r"(?<!\bse )(?<!\bquando )\b(?!(?:dovr|potr|bisogner|converr|avr|vorr)(?:à|anno)\b)"
+                        r"\w{2,}(?:rà|ranno)\b", re.I)
+_FUTURE_EN = re.compile(r"\b(?:will|shall)\b|['’]ll\b|\bwon['’]t\b|\b(?:is|are) to be\b", re.I)
+
+
+def future_lost(src: str, en: str) -> bool:
+    """An Italian page with three futures or more whose English has under
+    half of them. Measured 2026-12-31 on 13 books: 25 of the first Masiello
+    1902 foil translation's pages, and of the ~3,000 reviewed pages nine,
+    five of them still wrong."""
+    n = len(_FUTURE_IT.findall(re.sub(r"<table.*?</table>", " ", src or "", flags=re.S | re.I)))
+    return n >= 3 and len(_FUTURE_EN.findall(en or "")) <= 0.4 * n
 
 
 def lost_negations(src: str, en: str, italian: bool) -> int:

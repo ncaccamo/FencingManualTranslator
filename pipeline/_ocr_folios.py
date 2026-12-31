@@ -6,7 +6,6 @@ reconciliation (reconcile_page_numbers): a number is shown only when the
 sequence corroborates it."""
 
 import re
-import fitz
 
 from _ocr_parse import has_page_number_field
 
@@ -131,6 +130,7 @@ def text_layer_folio_bands(pdf_path: str) -> list:
     """Per page, the scan's own text layer in the top 12% and bottom 10% --
     where a printed page number sits. [] when unreadable. Used only to
     confirm a number the OCR skipped (reconcile_page_numbers `printed`)."""
+    import fitz                         # only here: the host tools run without it
     try:
         doc = fitz.open(pdf_path)
     except Exception:

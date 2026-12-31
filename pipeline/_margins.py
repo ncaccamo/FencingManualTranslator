@@ -332,20 +332,64 @@ def apply_to_book(folder: str, parsed: list) -> tuple:
 
 
 def head_boxes(page: dict) -> list:
-    """A page's confident running-head box: page_header class, >= 0.8, in
-    the top quarter, wider than tall. [] if none."""
-    return [b[2] for b in page.get("boxes", [])
-            if b[0] == "page_header" and b[1] >= 0.8 and b[2][1] < 0.25
-            and (b[2][2] - b[2][0]) > (b[2][3] - b[2][1])][:1]
+    """The page's running-head box: page_header class, in the top quarter,
+    wider than tall. The page number beside the head has a box of its own,
+    often the more confident one, so among several the widest is the head
+    (Grisier scan 309: "285" scored 0.86, and so did "RÉFLEXIONS SUR" next to
+    it; 271 readings in 34 books held only the number, 2026-12-31). [] if no
+    box is confident (>= 0.8)."""
+    bx = [b for b in page.get("boxes", [])
+          if b[0] == "page_header" and b[1] >= 0.6 and b[2][1] < 0.25
+          and (b[2][2] - b[2][0]) > (b[2][3] - b[2][1])]
+    if not any(b[1] >= 0.8 for b in bx):
+        return []
+    # the head is printed on the number's line: a box further down is a title
+    top = min(b[2][1] for b in bx)
+    line = [b[2] for b in bx if b[2][1] - top < 0.02]
+    return [max(line, key=lambda b: b[2] - b[0])]
+
+
+# a reading that holds no head: only the page number ("— 50 —", "xvij", "-- g --")
+def number_only(text: str) -> bool:
+    return bool(re.fullmatch(r"[\W\d_]*(?:[ivxlcdmj]+|[a-z])?[\W\d_]*", (text or "").strip(), re.I))
+
+
+def number_only_pages(folder: str, read: dict) -> set:
+    """Pages where the detector's running-head box holds only the page number
+    and there is no second box beside it: they print no head, so none is
+    lifted from the text or carried over (Lafaugère scan 67 «EXPLICATION SUR
+    LES PARADES PRINCIPALES.», a chapter title under «— 50 —»)."""
+    import _layout
+    lay = _layout.load(folder)
+    out = set()
+    for k, v in (read or {}).items():
+        if not lay or not v.get("text") or not number_only(v["text"]):
+            continue
+        box = v["box"]
+        beside = [b for b in lay["pages"].get(k, {}).get("boxes", [])
+                  if b[0] in ("page_header", "section_header", "title") and b[1] >= 0.4
+                  and abs(b[2][1] - box[1]) < 0.02 and (b[2][0] >= box[2] or b[2][2] <= box[0])]
+        if not beside:
+            out.add(int(k))
+    return out
+
+
+def _head_unanswered(raw: str) -> bool:
+    """The OCR reply has no HEADER field, or gives "none" or the page number there."""
+    m = re.search(r"(?m)^[ \t]*HEADER[ \t]*:?(.*)$", raw)
+    return m is None or m[1].strip().lower() in ("", "none", "[none]") or number_only(m[1])
 
 
 def read_heads(folder: str, pdf_path: str, progress=print) -> dict:
     """Read the running head straight from the detector's box on pages
     whose OCR reply has no HEADER field at all (a malformed reply: 491
-    pages across 9 books, 2026-09-29) -> intermediate/heads.json
+    pages across 9 books, 2026-09-29), or "none" / the page number in it
+    under a box wide enough to be a head (André scan 143, Danet 261,
+    Gomard 151) -> intermediate/heads.json
     {page_idx: {"box": [...], "text": "..."}}. Those pages otherwise get a
     head only by copying a neighbour's, which can be wrong (LaMarche pdf
-    318). Measurement first: nothing reads heads.json yet. Resumes."""
+    318). Used by _ocr_heads.apply_read_heads. Resumes; a reading that is
+    only the page number is read again when another box is the head."""
     import fitz
     import backend_config as bc
     import _layout
@@ -360,11 +404,26 @@ def read_heads(folder: str, pdf_path: str, progress=print) -> dict:
     url = f"{bc.ocr_base_url()}/v1/chat/completions"
     headers = {"Content-Type": "application/json", **bc.auth_headers()}
     model = os.environ.get("VLM_MODEL_NAME", "")
+    # a page put into the scan later shifts the pages after it: a reading whose
+    # box is not on its page is another page's (Lafaugère, 71 of them)
+    stale = [k for k, v in data.items() if not any(
+        b[0] == "page_header" and max(abs(x - y) for x, y in zip(b[2], v["box"])) < 0.01
+        for b in lay["pages"].get(k, {}).get("boxes", []))]
+    for k in stale:
+        del data[k]
+    none_ok = _layout.no_running_heads(folder)       # the book prints no heads
     todo = []
     for i, r in enumerate(raw):
-        if any(l.startswith("HEADER") for l in r.split("\n")) or str(i) in data:
+        if not _head_unanswered(r):
             continue
         boxes = head_boxes(lay["pages"].get(str(i), {}))
+        old = data.get(str(i))
+        if old and not (boxes and number_only(old["text"]) and boxes[0][2] - boxes[0][0] >= 0.1
+                        and abs(boxes[0][0] - old["box"][0]) > 0.02):
+            continue
+        # "none" is an answer: ask again only where the box is no page number
+        if re.search(r"(?m)^[ \t]*HEADER", r) and (none_ok or not boxes or boxes[0][2] - boxes[0][0] < 0.1):
+            continue
         if boxes:
             todo.append((i, boxes[0]))
     for n, (i, box) in enumerate(todo, 1):
@@ -375,4 +434,7 @@ def read_heads(folder: str, pdf_path: str, progress=print) -> dict:
                 json.dump(data, fh, ensure_ascii=False, indent=1)
             if progress:
                 progress(f"  heads: {n}/{len(todo)}")
+    if stale and not todo:
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False, indent=1)
     return data

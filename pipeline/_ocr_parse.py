@@ -91,6 +91,16 @@ def parse_vlm_response(raw: str) -> dict:
         body = re.sub(r'(?ims)^[ \t]*FIGURES[ \t]*:.*\Z', '', raw)
         body = re.sub(r'^[ \t]*(PAGE_NUMBER|HEADER)[ \t]*:.*$', '', body,
                       flags=re.I | re.M).strip()
+    # further lines of the HEADER field that the head did not take belong to the
+    # text: «L'ART de Tierce, …» / «En rompant la mesure, la même chose.» (Danet
+    # 218), a motto under a title (Descalzi 61). Not a plate's label («4e
+    # planche.», Girard), and not on a page with no other text.
+    lines = [l.strip() for l in (hd.group(1) if hd else "").split("\n") if l.strip()][1:]
+    if header and "\t" not in header and lines and body and body.lower() != "none":
+        more = [l for l in lines if not re.fullmatch(r"(?i)\W*(?:none|\d*\W*(?:e|re)?\W*pl(?:anche)?\W*\w{0,5}\W*)", l)
+                and l[:25] not in body]                 # nor text the reply gives twice
+        if more:
+            body = "\n".join(more) + "\n\n" + body
     return {"page_raw": page_raw, "header": header, "body": body,
             "figures": parse_figures_block(raw)}
 

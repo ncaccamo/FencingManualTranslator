@@ -2388,26 +2388,37 @@ def test_read_heads_stand_in_for_a_missing_header_field():
             "PAGE_NUMBER: 28\nBODY_TEXT:\ntaires",
             "PAGE_NUMBER: 29\nBODY_TEXT:\nplate",
             "PAGE_NUMBER: 31\nBODY_TEXT:\ny",
-            "PAGE_NUMBER: 32\nHEADER: none\nBODY_TEXT:\nz"]    # field present: untouched
+            "PAGE_NUMBER: 32\nHEADER: none\nBODY_TEXT:\nz",
+            "PAGE_NUMBER: 33\nHEADER: none\nBODY_TEXT:\nz"]
     parsed = [{"header": "Applications de la Leçon."}, {"header": ""}, {"header": ""},
-              {"header": ""}, {"header": ""}, {"header": ""}, {"header": ""}]
+              {"header": ""}, {"header": ""}, {"header": ""}, {"header": ""}, {"header": ""}]
     read = {"1": {"text": "L'Épée."}, "2": {"text": "27 OFFENSIVE"}, "3": {"text": "28"},
             "4": {"text": "Pl. 3."}, "5": {"text": "Applicatians de la Leçon."},
-            "6": {"text": "SOMETHING"}}
+            "6": {"text": "DU CHANGEMENT D'ENGAGEMENT."}, "7": {"text": "ZBZ"}}
     # a plate label with its number ("Pl. 14") is still a plate label
     read["4"] = {"text": "Pl. 14"}
-    assert apply_read_heads(parsed, raws, read) == 3
+    assert apply_read_heads(parsed, raws, read) == 4
     assert parsed[1]["header"] == "L'Épée."
     assert parsed[2]["header"] == "OFFENSIVE"                 # folio stripped
     assert parsed[3]["header"] == "" and parsed[4]["header"] == ""   # folio only / plate label
     assert parsed[5]["header"] == "Applications de la Leçon."  # the book's own spelling
-    assert parsed[6]["header"] == ""                          # the OCR answered "none"
-    # the head already sits at the top of the body (Jacob 111): left for the
-    # usual promotion, not duplicated
-    p2 = [{"header": "", "body": "\nPREMIÈRE LEÇON.\n\nDégagez à la main"}]
-    assert apply_read_heads(p2, ["BODY_TEXT:\nPREMIÈRE LEÇON."], {"0": {"text": "PREMIÈRE LEÇON."}}) == 0
-    p2 = [{"header": "", "body": "\n26: INTRODUCTION.\n\nLes armes"}]          # with its folio (Gomard 42)
-    assert apply_read_heads(p2, ["BODY_TEXT:\n26: INTRODUCTION."], {"0": {"text": "INTRODUCTION."}}) == 0
+    # since 2026-12-31 "none" is read again where the detector sees a head
+    # (André 143, Danet 261, Gomard 151), and the reading counts
+    # -- but not one word no other page has: a number misread (Lafaugère 372)
+    assert parsed[6]["header"] == "DU CHANGEMENT D'ENGAGEMENT."
+    assert parsed[7]["header"] == ""
+    # the head already sits at the top of the body (Jacob 111; with its folio,
+    # Gomard 42; over a chapter title, Danet 261): moved up, not duplicated
+    for body, head, rest in (("\nPREMIÈRE LEÇON.\n\nDégagez à la main", "PREMIÈRE LEÇON.", "Dégagez à la main"),
+                             ("\n26: INTRODUCTION.\n\nLes armes", "INTRODUCTION.", "Les armes"),
+                             ("DES ARMES.\n\nCHAPITRE V.\nDES PASSES.", "DES ARMES.", "CHAPITRE V.\nDES PASSES.")):
+        p2 = [{"header": head, "body": "x"}, {"header": "", "body": body}]
+        assert apply_read_heads(p2, ["HEADER: " + head + "\nBODY_TEXT:\nx", "BODY_TEXT:\n" + body],
+                                {"1": {"text": head}}) == 1
+        assert p2[1] == {"header": head, "body": rest}, p2
+        # on the section's first page the line is its title: left to the usual promotion
+        p2 = [{"header": "", "body": body}]
+        assert apply_read_heads(p2, ["BODY_TEXT:\n" + body], {"0": {"text": head}}) == 0
     # exact match takes the book's usual punctuation (LaMarche 113 "L'Épée")
     # ... the MOST common spelling, not the first met (LaMarche's title page
     # prints "L'ÉPÉE" once, every page after "L'Épée.")
@@ -2416,6 +2427,162 @@ def test_read_heads_stand_in_for_a_missing_header_field():
           "HEADER: L'Épée.\nBODY_TEXT:\ny", "BODY_TEXT:\nx"]
     assert apply_read_heads(p3, r3, {"3": {"text": "L'Épée"}}) == 1
     assert p3[3]["header"] == "L'Épée."
+
+
+def test_second_reading_keeps_a_chapter_numeral():
+    # 2026-12-31: «CHAPITRE IV» lost its numeral as a roman page number, then
+    # took the book's «CHAPITRE V» (André, 40 pages); «11» is «II»; «XIIII» is
+    # no numeral. The page number beside a head still goes.
+    from _ocr_heads import _read_head_text
+    from _margins import number_only
+    assert _read_head_text("CHAPITRE IV") == "CHAPITRE IV" and _read_head_text("CHAPITRE 11") == "CHAPITRE II"
+    assert _read_head_text("27 OFFENSIVE") == "OFFENSIVE" and _read_head_text("PRÉFACE. xvij") == "PRÉFACE."
+    assert all(number_only(t) for t in ("— 50 —", "xvij", "-- g --", "324·")) and not number_only("LE DUEL.")
+    raws = ["HEADER: CHAPITRE V\nBODY_TEXT:\nx"] * 6 + ["BODY_TEXT:\ny", "BODY_TEXT:\nz"]
+    parsed = [{"header": "CHAPITRE V", "body": "x"} for _ in range(6)] + [{"header": "", "body": "y"}, {"header": "", "body": "z"}]
+    apply_read_heads(parsed, raws, {"6": {"text": "CHAPITRE IV"}, "7": {"text": "CHAPITRE XIIII"}})
+    assert parsed[6]["header"] == "CHAPITRE IV" and parsed[7]["header"] == ""
+
+
+def test_head_box_is_not_the_page_number_box():
+    # Grisier scan 309: number and head both 0.86 -- the wide one is the head
+    from _margins import head_boxes
+    page = {"boxes": [["page_header", 0.86, [0.776, 0.09, 0.81, 0.115]], ["page_header", 0.86, [0.363, 0.091, 0.61, 0.104]],
+                      ["page_header", 0.7, [0.1, 0.17, 0.9, 0.19]]]}           # a title further down is not
+    assert head_boxes(page) == [[0.363, 0.091, 0.61, 0.104]]
+
+
+def test_heads_the_detector_does_not_see_are_titles():
+    # 2026-12-31, 34 books: repeated nearby = a head (Bruno's table heads,
+    # misread or not); else a title (Edom, Cloutier); alone on the page = a
+    # half-title (Grisier «LE DUEL.»). A head the reviewer set is left.
+    from _ocr_heads import settle_disputed_heads
+    page = lambda h, b, n="": {"header": h, "body": b, "page_raw": n}
+    P = [page("(Segue Quarto Quadro)", "a"), page("(Segue Quadro Quadro)", "b"), page("(Segue Quarto Quadro)", "c"),
+         page("ACTIONS SUR LE FER", "d"), page("Enveloppement", "L'enveloppement représente"), page("ACTIONS SUR LE FER", "e"),
+         page("LE DUEL.", ""), page("§. 11.", "La Picca"), page("", "x"), page("§. 12.", "L'Allabarda")]
+    settle_disputed_heads(P, {0, 1, 2, 4, 6, 7, 9}, skip={7})
+    assert [p["header"] for p in P[:3]] == ["(Segue Quarto Quadro)", "(Segue Quadro Quadro)", "(Segue Quarto Quadro)"]
+    assert P[4]["header"] == "" and P[4]["body"] == "Enveloppement\n\nL'enveloppement représente"
+    assert P[6]["header"] == "" and P[6]["body"] == "LE DUEL."
+    assert P[7]["header"] == "§. 11." and P[9]["body"] == "§. 12.\n\nL'Allabarda"
+    # the title the body already has is not set twice, over however many lines
+    P = [page("CONSEILS POUR LE DUEL", "CONSEILS\nPOUR LE DUEL\n\nAvec")]
+    settle_disputed_heads(P, {0})
+    assert P[0]["body"] == "CONSEILS\nPOUR LE DUEL\n\nAvec"
+
+
+def test_chapter_numeral_read_as_page_number():
+    # Vigeant: «III» over «PREMIÈRES ARMES» was in no translation
+    from _ocr_heads import chapter_numerals
+    page = lambda n, b: {"header": "", "body": b, "page_raw": n}
+    P = [page("34", "texte"), page("III", "PREMIÈRES ARMES\n\nLe coup"), page("36", "texte")]
+    assert chapter_numerals(P) == 1 and P[1]["body"].startswith("III\n\nPREMIÈRES") and P[1]["page_raw"] == ""
+    # «I» is the printed page 1 (Girard 8); the title has its own number (Marchionni 206)
+    for P in ([page("I", "MANIERE DE MONTER\n\nLa"), page("2", "texte")],
+              [page("VIII", "CAPITOLO IX.\n\nDelle Accademie"), page("191", "texte")]):
+        assert chapter_numerals(P) == 0
+
+
+def test_text_run_into_the_running_head():
+    # Danet 130, 218: the page's first line was read into the head and was in
+    # no translation; Danet 260 has the word twice
+    from _ocr_heads import split_head_and_text
+    P = [{"header": "L'ART", "body": "x"} for _ in range(6)]
+    P += [{"header": "L'ART donner de préférence le titre de Parade de Seconde.", "body": "Autre."},
+          {"header": "L'ART de l'épée,", "body": "de l'épée, les voltes"}, {"header": "L'ART PARADE DE TIERCE", "body": "y"}]
+    assert split_head_and_text(P) == 2
+    assert P[6] == {"header": "L'ART", "body": "donner de préférence le titre de Parade de Seconde.\nAutre."}
+    assert P[7]["body"] == "de l'épée, les voltes" and P[8]["header"] == "L'ART PARADE DE TIERCE"
+    # further lines of the HEADER field are text; a plate's label is not
+    r = parse_vlm_response("PAGE_NUMBER: 130\nHEADER: L'ART de Tierce, & ripostez Quarte sur les Armes, comme dessus:\n"
+                           "En rompant la mesure, la même chose.\n\nBODY_TEXT:\nDégagement")
+    assert r["body"] == "En rompant la mesure, la même chose.\n\nDégagement"
+
+
+def test_small_letter_head_in_a_book_of_capital_heads():
+    # Cloutier's chapter titles, André 215; not a misread head (Grisier 407)
+    from _ocr_heads import title_head_verdicts
+    H = ["DEUX ÉCOLES D'ARMES"] * 40 + ["Calamité nécessaire.", "Deux écoles d'armis", "Fig. 73. — Fac-simile du procès"]
+    assert title_head_verdicts(H, ["x"] * len(H)) == {40: "move"}
+    # the same chapter number in two parts of the book: two titles (Grisier 145, 566)
+    H = ["CHAPITRE III."] + ["LE DUEL."] * 20 + ["CHAPITRE III."]
+    assert set(title_head_verdicts(H, ["x"] * len(H))) == {0, 21}
+
+
+def test_note_broken_in_a_word_joins_its_own_second_half():
+    # Florio 13, Marchionni 172, 176, Masiello 1902 saber 55: the next page's
+    # text begins lowercase too, and "Scien-" + "benchè" were glued
+    P = [{"body": "Testo.\n\n(2) … come feci nella Scien-"},
+         {"body": "benchè conobbero le figure.\n\nza della scherma, perchè inutili. Le figure sono utili."},
+         {"body": "La Scienza benchè antica"}]
+    dehyphenate_across_pages(P)
+    assert P[0]["body"].endswith("nella Scienza della scherma, perchè inutili.")
+    assert P[1]["body"].startswith("benchè conobbero") and P[1]["body"].endswith("Le figure sono utili.")
+    # an ordinal's stop ends no sentence («2. e Je croise …», Danet 217)
+    from _ocr_text import _not_after_title
+    t = "vite.\n2. e Je croise votre lame"
+    assert not _not_after_title(t, re.search(r"(?<=2)\.", t)) and _not_after_title(t, re.search(r"\.", t))
+
+
+def test_note_goes_on_under_the_next_page_text():
+    # Cordelois 288, Masiello 1887 343: joined only where one paragraph fits
+    from _ocr_text import join_split_notes
+    note = "Texte.\n\n² Le maître devra toujours"
+    P = [{"body": note}, {"body": "— Parez quarte.\n\nlui indiquer d'avance la parade.\n\n³ Autre note."}]
+    assert join_split_notes(P) == 0                       # «²» opens no note block on its own
+    note = "Texte (1).\n\n(1) Le maître devra toujours"
+    P = [{"body": note}, {"body": "— Parez quarte.\n\nlui indiquer d'avance la parade.\n\n(1) Autre note."}]
+    assert join_split_notes(P) == 1
+    assert P[0]["body"].endswith("devra toujours lui indiquer d'avance la parade.")
+    assert P[1]["body"] == "— Parez quarte.\n\n(1) Autre note."
+    for nxt in ("Il pare.\n\nlui indiquer.\n\nde tierce.",               # two that could be it
+                "il pare.\n\nlui indiquer.", "Il pare.\n\nlui.\n\nA.\n\nB.\n\nC."):   # text runs on; mid-page
+        P = [{"body": note}, {"body": nxt}]
+        assert join_split_notes(P) == 0, nxt
+
+
+def test_quoted_sentences_left_in_their_language():
+    from _tx_checks import quotations_left
+    assert quotations_left("He says: “Unguibus et pugnis, dein fustibus atque ita porro.” Then he goes on.")[0][1] == "Latin"
+    assert quotations_left("« Ma di leggier poi langue e si reprime.")[0][1] == "Italian"
+    assert quotations_left("Les Athéniens sont les premiers qui ont donné ce jeu.")[0][1] == "French"
+    for ok in ("The <i>riposte</i> is made from the parry of <i>quarta bassa</i>, and it is quick.",
+               "Cloutier, de La Croix, de Chambrier, Dauchez de Beaubert, de Chauvigny.",
+               "He cites <i>De arte gladiatoria et de usu eius</i> (On the Gladiator's Art) twice.",
+               "[Accedunt excerptiones chronologicæ ad usum scholarum]"):
+        assert quotations_left(ok) == [], ok
+
+
+def test_quotation_left_is_asked_for_on_its_own():
+    import _translate as T
+    page = ("Gladiators had two rewards: “missio ad victos, rudis ad victores est.” These were the wooden "
+            "sword and the release from the arena.")
+    seen, keep, cut = [], T.translate_with_llama, T.LAST_CUT
+    T.LAST_CUT = False
+    try:
+        T.translate_with_llama = lambda p, **k: seen.append(p) or "Release to the defeated, the wooden sword to the victors."
+        got = []
+        out = T.translate_quotations_left(page.replace("Gladiators had two rewards: ", "Gladiators had two rewards.\n"),
+                                          "Al vinto «missio ad victos», ora vedi.", got)
+        assert "“Release to the defeated, the wooden sword to the victors.”<fn>Latin in the original</fn>" in out, out
+        assert "Al vinto" in seen[0] and got[0][0] == "Latin"
+        # a reply that is no translation leaves the words for the review report
+        T.translate_with_llama = lambda p, **k: "missio ad victos, rudis ad victores est."
+        same = "He says.\nmissio ad victos, rudis ad victores est."
+        assert T.translate_quotations_left(same, "x") == same
+    finally:
+        T.translate_with_llama, T.LAST_CUT = keep, cut
+
+
+def test_host_tools_import_without_pymupdf():
+    # PyMuPDF is in the container only; a module the host tools import
+    # (keep_english, edit_page, repoint_fixes) must not need it (2026-12-31)
+    import subprocess
+    code = ("import sys; sys.modules['fitz'] = None; sys.path.insert(0, %r); "
+            "import keep_english, edit_page, repoint_fixes, apply_review" % str(Path(__file__).resolve().parent.parent / "pipeline"))
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-400:]
 
 
 def test_caption_case_no_capital_after_italic_term():
@@ -4463,6 +4630,138 @@ def test_join_across_an_honorific():
     assert join_split_sentences(p) == 0 and p[0]["body"] == labels
 
 
+def test_cited_titles_original_first():
+    # Owner, 2026-12-31: a cited work keeps its own title, in italics, with
+    # the English in parentheses. The model writes either order.
+    import _pagekind as pk
+    src = ("Le capitaine Coste, dans son livre Fleurets rompus, le dit. L'ouvrage est intitulé « Traité "
+           "de la science des armes ». Voir la Bibliographie de l'Escrime (page 64) et le mot ferrailleur.")
+    f = pk.titles_original_first
+    good = "in his book <i>Fleurets rompus</i> (Broken Foils), says so"
+    assert f("in his book <i>Broken Foils</i> [Fleurets rompus], says so", src) == good
+    assert f("in his book <i>Fleurets rompus</i> [Broken Foils], says so", src) == good
+    assert f(good, src) == good
+    # in quotation marks (André pdf 394)
+    assert f("entitled “Treatise on the Science of Arms [Traité de la science des armes]”", src) == \
+        "entitled “<i>Traité de la science des armes</i>” (Treatise on the Science of Arms)"
+    # inside parentheses: square brackets (Barbasetti pdf 26)
+    assert f("(<i>Bibliography of Fencing</i> [Bibliographie de l'Escrime], page 64)", src) == \
+        "(<i>Bibliographie de l'Escrime</i> [Bibliography of Fencing], page 64)"
+    assert f("(<i>Bibliographie de l'Escrime</i> (Bibliography of Fencing), page 64)", src) == \
+        "(<i>Bibliographie de l'Escrime</i> [Bibliography of Fencing], page 64)"
+    # a word discussed as a word, a title the page doesn't print, a title
+    # with no sure beginning: left as they are
+    for t in ("the word <i>ferrailleur</i> [brawler]", "<i>Yellow Book</i> [Livre Jaune]",
+              "in his book Broken Foils [Fleurets rompus], says so"):
+        assert f(t, src) == t, t
+    # the term passes stay out of an original title ("Traité d'Fencing"),
+    # the same title alone further on included; a kept term is no title
+    t = "<i>Bibliographie de l'Escrime</i> (Bibliography of Fencing). See <i>Bibliographie de l'Escrime</i>. <i>Riposte</i> (a term)"
+    m, saved = pk.mask_titles(t, src)
+    assert "Escrime" not in m and "<i>Riposte</i>" in m, m
+    assert pk.unmask_titles(m, saved) == t
+
+
+def test_misread_running_heads_take_the_right_heads_english():
+    # Masiello 1902 "MASIEMLO" (28 pages), Grisier "CAUSEBIE": the book's own
+    # text says which spelling is a word; the page count does not
+    # (Barbasetti: BARBASSETTI on 63 pages, right on 11)
+    from _ocr_heads import misread_heads as M
+    text = "La scherma di fioretto. Luigi Barbasetti. Quarto e quinto quadro. Causerie. Préface en forme de"
+    heads = {"LUIGI BARBASSETTI": 63, "LUIGI BARBASETTI": 11, "LA SCHERMA DI FIORETTO": 58,
+             "LA SCHERMA DI FIORETTTO": 34, "QUADRO QUARTO": 5, "QUADRO QUINTO": 4,
+             "PRÉFACE EN FORME DE CAUSERIE,": 19, "PRÉFACE EN FORME DE CAUSIRIF,": 1}
+    assert M(heads, text) == {"LUIGI BARBASSETTI": "LUIGI BARBASETTI",
+                              "LA SCHERMA DI FIORETTTO": "LA SCHERMA DI FIORETTO",
+                              "PRÉFACE EN FORME DE CAUSIRIF,": "PRÉFACE EN FORME DE CAUSERIE,"}
+    # different numbers; a short unknown word: two heads, or no evidence
+    assert M({"FIGURES DU CHAPITRE II": 3, "FIGURSE DU CHAPITRE III": 1}, "figures du chapitre") == {}
+    assert M({"LE DUEL.": 17, "LE DUOL.": 1}, "le duel") == {}
+    # either apostrophe: one head
+    assert M({"MANUEL D'ESCRIME": 205, "MANUEL D\u2019ESCRIME": 4}, "manuel d'escrime") == \
+        {"MANUEL D\u2019ESCRIME": "MANUEL D'ESCRIME"}
+
+
+def test_caption_keeps_names_and_sentence_starts():
+    # 2026-12-31: 303 of 755 reviewed captions would have been lowered on a
+    # retranslation, and some were in the PDFs ("Mr. louis Mérignac",
+    # "Scuola c. a. blengini")
+    from _tx_case import match_case as C
+    for src, en in (
+            ("FIG. 1. — M. Louis Mérignac. — Position de la garde.", "FIG. 1. — Mr. Louis Mérignac. — On-guard position."),
+            ("Scuola C. A. Blengini. — (Posizione in prima figura N. 2).",
+             "Scuola C. A. Blengini. — (Position in <i>prima</i> figure N. 2)."),
+            ("Fig. 11. — La garde de La Touche. (Dessin de P. Chaigneau", "Fig. 11. — The guard of La Touche. (Drawing by P. Chaigneau"),
+            ("Feinte de ventre pour porter le coup de gorge. Les points marquent la feinte.",
+             "Feint of the belly hit to deliver the throat hit. The points mark the feint."),
+            ("2e Position — la garde.", "2nd Position — the guard."),
+            ("Pl. 6. — Tierce haute — SECONDE DES MODERNES", "Pl. 6. — High Tierce — SECONDE OF THE MODERNS"),
+            ("Fig. 52. — Rapière, lame espagnole. (Musée de Cluny).", "Fig. 52. — Rapier, Spanish blade. (Cluny Museum).")):
+        assert C(src, en) == en, C(src, en)
+    # the model's own capitals still go
+    assert C("Position de la garde de tierce.", "Position Of The Guard Of Tierce.") == "Position of the guard of tierce."
+
+
+def test_notes_on_a_page_kept_after_failed_tries():
+    # Bruno pdf 33, 153, 194: a page kept with the low-confidence banner had
+    # its notes left raw in the text
+    import importlib
+    sys.path.insert(0, str(_PIPELINE))
+    try:
+        T = importlib.import_module("_translate")
+    except (OSError, ImportError, SystemExit):
+        return
+    out = T._fallback("He makes a bind<fn>It. legamento</fn>.", "Fa un legamento.", 30,
+                      lambda t: (t.replace("<fn>It. legamento</fn>", "†1") + "\n\n___FOOTNOTES___\n†1 Italian: legamento", 1))
+    assert out.startswith("[low-confidence translation") and "<fn>" not in out and "†1 Italian" in out, out
+
+
+def test_italian_rules_checked_in_code():
+    # line names: adjective in English, before the name (Masiello 1887, Blengini pdf 77)
+    from _tx_terms import apply_always_translate as A
+    assert A("the <i>fianconata</i> of <i>quarta</i> bassa, could") == "the <i>fianconata</i> of low <i>quarta</i>, could"
+    assert A("or <i>quarta bassa</i>") == "or low <i>quarta</i>"
+    assert A("OF THE <i>FIANCONATA</i> OF <i>QUARTA</i> BASSA.") == "OF THE <i>FIANCONATA</i> OF LOW <i>QUARTA</i>."
+    assert A("ends.\n<i>Terza</i> bassa is") == "ends.\nLow <i>terza</i> is"
+    assert A("«parata di quarta bassa»") == "«parata di quarta bassa»"
+    # the future as printed (owner, 2026-11-12)
+    from _tx_checks import future_lost as F
+    src = "Legherà di terza. Alzerà il braccio, sposterà il ferro e prenderà la posizione."
+    assert F(src, "He engages in terza. He raises the arm, moves the blade and takes the position.")
+    assert not F(src, "He will engage in terza. He will raise the arm, will move the blade and take the position.")
+    # «se / quando» + future is a present in English; dovrà / potrà are must / can; «però» is no verb
+    assert not F("Se avanzerà, quando retrocederà, si dovrà parare; però potrà ferire.", "If he advances, when he retreats, one must parry.")
+    # "4ª" is a line name, not "4th"; a numbered part or class is one
+    import _glossary_table as G
+    t = next(x for x in G.load("Italian") if x["id"] == "line-numerals")
+    assert G.forbidden_found(t, "attacked in 4th and in 3rd, with low 4th.")
+    assert not G.forbidden_found(t, "the exercises of the 2nd and 3rd part; the figure of the 4th plate; the 5th lesson")
+
+
+def test_report_lists_a_picture_the_english_only_pdf_leaves_out():
+    # Tiboldi pdf 6 (a labelled figure rated 0.59), Girard pdf 40 (a folded
+    # plate rated 0.74 on a page of 26 words); not a stamp, a box of text, a
+    # table page, or a picture that is drawn
+    import json, tempfile
+    import _layout as L
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / "intermediate").mkdir()
+        text = ["text", 0.9, [0.1, 0.6, 0.9, 0.9]]
+        pages = [[["picture", 0.59, [0.16, 0.26, 0.85, 0.37]], text],
+                 [["picture", 0.74, [0.11, 0.03, 0.88, 0.55]]],
+                 [["picture", 0.60, [0.4, 0.3, 0.55, 0.4]], text],
+                 [["picture", 0.60, [0.1, 0.58, 0.9, 0.92]], text],
+                 [["picture", 0.95, [0.16, 0.26, 0.85, 0.37]], text]]
+        (Path(d) / "intermediate" / "layout.json").write_text(json.dumps(
+            {"model": "t", "pages": {str(n): {"w": 100, "h": 150, "boxes": b} for n, b in enumerate(pages)}}))
+        prose = "La lama si compone di due parti principali. " * 30
+        doubt = lambda i, t: [round(s, 2) for _, s in L.pictures_in_doubt(d, i, t, False)]
+        assert doubt(0, prose + "\nFig. 2. — Impugnatura.") == [0.59]
+        assert doubt(1, "Dixiéme Planche. " * 12) == [0.74]
+        assert doubt(2, prose) == [] and doubt(3, prose + "\nFig. 3.") == [] and doubt(4, prose + "\nFig. 3.") == []
+        assert doubt(0, prose + "\nFig. 2.\n<table><tr><td>a</td></tr></table>") == []
+
+
 def test_glossary_and_bibliography_pages():
     # 2026-10-13: prompt rule 7b (a glossary keeps its headword) and the
     # book-title line were followed on some pages, not others. Glossary and
@@ -4521,10 +4820,14 @@ def test_glossary_and_bibliography_pages():
           "The exercise of arms or the handling of the foil, by le Perche du Coudray. Paris, 1676.\n"
           "The true principles of the épée alone, by Philibert de La Touche. Paris, 1670.")
     out = pk.complete_bibliography(en, bib).split("\n")
-    assert out[0] == "The Art of Arms [L'Art des armes], by Danet. Paris, 1766."
-    assert out[1] == en.split("\n")[1]                       # already there
-    assert out[2] == ("The exercise of arms or the handling of the foil [L'Exercice des armes "
-                      "ou le maniement du fleuret], by le Perche du Coudray. Paris, 1676.")
+    # the original first, its English in parentheses (owner, 2026-12-31;
+    # before that the other way round: "The Art of Arms [L'Art des armes]")
+    assert out[0] == "<i>L'Art des armes</i> (The Art of Arms), by Danet. Paris, 1766."
+    assert out[1] == ("<i>Il vero Maneggio di spada</i> (The true handling of the sword), "
+                      "by Alessandro Senesio. In Bologna, 1660.")
+    assert out[2] == ("<i>L'Exercice des armes ou le maniement du fleuret</i> (The exercise of arms "
+                      "or the handling of the foil), by le Perche du Coudray. Paris, 1676.")
+    assert pk.complete_bibliography("\n".join(out), bib).split("\n") == out      # already there
     # years out of step: left as it is
     assert pk.complete_bibliography(en.replace("1676", "1677"), bib) == en.replace("1676", "1677")
 
@@ -4535,7 +4838,7 @@ def test_glossary_and_bibliography_pages():
     en = ("New Treatise on the Art of Arms\nby Nicolas Demeuse. Liège, 1778.\n"
           "The Fencing, in which, by way of dialogue, there is discourse, of Angelo Viggiani. In Venice, 1575.")
     assert pk.complete_bibliography(en, src).split("\n") == [
-        "New Treatise on the Art of Arms [Nouveau traité de l'art des armes]",
+        "<i>Nouveau traité de l'art des armes</i> (New Treatise on the Art of Arms)",
         "by Nicolas Demeuse. Liège, 1778.", en.split("\n")[2]]
 
     # the model's own half-italic headword; the headword is safe from the term passes

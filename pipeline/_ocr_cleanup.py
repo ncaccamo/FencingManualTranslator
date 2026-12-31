@@ -158,6 +158,10 @@ _SCAN_APPARATUS_RE = re.compile(
     # Boëssière's "HARVARD COLLEGE LIBRARY"
     r"|institut\w*\s+(?:national\s+)?d(?:u|es)\s+sports?|inventaire\s+(?:g[ée]n[ée]ral|particulier)"
     r"|biblioth[eè]que\s+centrale|centre\s+de\s+documentation|[ée]cole\s+sup[ée]rieure\s+d['’]\s*[ée]ducation"
+    # "VILLE DE LYON / Biblioth. du Palais des Arts" on 16 blank backs of plates
+    # (Danet), "BIBLIOTECA DELLA R. CASA IN NAPOLI" (Florio) -- 2026-12-31. Not
+    # a bare "Bibliothèque": several are a publisher's series («BIBLIOTHÈQUE DU SPORT»)
+    r"|biblioth(?:[eè]que|\.)\s+du\s+palais|biblioteca\s+della\s+r\.\s"
     r"|\bcollege\s+library\b|\bcollege\s+of\s+officers\b|sous[- ]officiers",
     re.I)
 # a line of a stamp block: the pattern above, an accession number
@@ -168,7 +172,7 @@ _STAMP_LINE_RE = re.compile(r"^\s*(?:\d{5,}\.?|et\s+de\s+l['’]\s*[ée]ducation
 # and conditions pages (André, Dubois, Girard, Jacob, Spinnewyn, Vigeant), an
 # English library's stamp in a French / Italian book ("THE LIBRARY", Edom;
 # "BOSTON PUBLIC LIBRARY", Masiello 1887) -- 2026-12-25
-_APPARATUS_HEAD_RE = re.compile(r"^\W*gallica\W*$|\blibrary\b", re.I)
+_APPARATUS_HEAD_RE = re.compile(r"^\W*gallica\W*$|\blibrary\b|^\W*ville\s+de\s+\w+\W*$", re.I)
 # a bare library shelfmark on its own line ("NF Z 43-120-14", "RES 8-V-1234")
 _SHELFMARK_RE = re.compile(
     r"^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{1,4}(?:[ .\-]+[A-Z0-9]{1,6}){2,5}$")
